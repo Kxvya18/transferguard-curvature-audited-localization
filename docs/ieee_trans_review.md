@@ -465,3 +465,28 @@ retest p = 0.18; Bonferroni threshold 0.01 / cells). **Zero violations of Lemma 
 "violations" in 12.2 were an artefact of the noise test there (standard error from P_hat, 0 when
 all or no runs are infected). The marginal bound's single flagged cell (Email-Eu) used the same
 test and is treated the same way: no claim of a violation.
+
+### 13.1 Two-stage pilot result (GitHub run 46164090554; 40 outbreaks x 6 networks, start and rate unknown)
+
+Mean-field ranks in this run equal the main table's on every outbreak (sanity check).
+
+| Network | MRR MF | Two-stage k=5 / 10 / 20 | k=10 - MF (95%) | BP (0.8) | Median s: two-stage / BP / MF |
+|---|---|---|---|---|---|
+| Primary school | 0.406 | 0.376 / 0.378 / 0.379 | -0.028 [-0.098, +0.044] | 0.208 | 3.5 / 446 / 0.18 |
+| CollegeMsg | 0.399 | 0.374 / 0.409 / 0.408 | +0.010 [-0.059, +0.079] | 0.396 | 180 / 93 / 6.5 |
+| High school | 0.463 | 0.505 / 0.516 / 0.510 | **+0.053 [+0.004, +0.109]** | 0.421 | 9.8 / 129 / 0.20 |
+| Hospital | 0.318 | 0.347 / 0.371 / 0.371 | **+0.054 [+0.016, +0.101]** | 0.312 | 5.6 / 53 / 0.07 |
+| Office | 0.535 | 0.544 / 0.542 / 0.539 | +0.006 [-0.043, +0.060] | 0.504 | 9.0 / 58 / 0.12 |
+| Email-Eu | 0.506 | 0.514 / 0.520 / 0.523 | +0.015 [-0.035, +0.068] | 0.419 | 30 / 194 / 0.95 |
+
+Rule of section 13:
+- G (gain on Primary school, CollegeMsg, High school): interval above 0 on 1 of 3 (needs 2); mean
+  +0.012 (needs +0.05). **Fail.** On Primary school, where told MF trailed the exact likelihood
+  most, the two-stage localizer is not better end to end.
+- H (no harm elsewhere): lower ends +0.016, -0.043, -0.035, all >= -0.05. Pass.
+- C (cost below BP on 4 of 6): 5 of 6 (not CollegeMsg). Pass.
+- **Decision: G fails, so mean field stays the method.** The two-stage result is reported as a
+  measured negative: exact re-ranking of mean field's shortlist gains on High school and Hospital
+  (+0.05, significant) but not on the networks chosen in advance as having the most room, so no
+  general claim is made. It is not promoted to "optional refinement" (the rule allowed that only
+  if cost alone failed).
