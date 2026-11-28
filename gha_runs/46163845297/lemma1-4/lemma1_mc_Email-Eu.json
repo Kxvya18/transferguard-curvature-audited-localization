@@ -1,0 +1,60 @@
+{
+ "network": "Email-Eu",
+ "outbreaks": 20,
+ "cells": 138040,
+ "flagged (p < 1e-3)": 5,
+ "real violations (retest p < 0.01/cells)": 0,
+ "min retest p": 0.41587398951978355,
+ "flagged": [
+  {
+   "outbreak": 5,
+   "time": 184,
+   "node": 726,
+   "q": 0.08999999999999997,
+   "P_hat": 0.0966,
+   "p-value": 0.0006456652711768644,
+   "P_hat retest": 0.09009,
+   "p-value retest": 0.44520591299541323
+  },
+  {
+   "outbreak": 5,
+   "time": 185,
+   "node": 32,
+   "q": 0.15300000000000002,
+   "P_hat": 0.162,
+   "p-value": 0.0002321442378701075,
+   "P_hat retest": 0.152815,
+   "p-value retest": 0.5918289137606519
+  },
+  {
+   "outbreak": 5,
+   "time": 186,
+   "node": 32,
+   "q": 0.15300000000000002,
+   "P_hat": 0.162,
+   "p-value": 0.0002321442378701075,
+   "P_hat retest": 0.151875,
+   "p-value retest": 0.9194514534133099
+  },
+  {
+   "outbreak": 6,
+   "time": 222,
+   "node": 52,
+   "q": 0.004840316999999983,
+   "P_hat": 0.0065,
+   "p-value": 0.0007298636130019889,
+   "P_hat retest": 0.004875,
+   "p-value retest": 0.41587398951978355
+  },
+  {
+   "outbreak": 18,
+   "time": 366,
+   "node": 187,
+   "q": 0.008099999999999996,
+   "P_hat": 0.01045,
+   "p-value": 0.00021202660985644164,
+   "P_hat retest": 0.00799,
+   "p-value retest": 0.7117453225211595
+  }
+ ]
+}

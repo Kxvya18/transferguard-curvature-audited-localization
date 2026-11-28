@@ -1,0 +1,40 @@
+{
+ "network": "CollegeMsg",
+ "outbreaks": 20,
+ "cells": 531720,
+ "flagged (p < 1e-3)": 3,
+ "real violations (retest p < 0.01/cells)": 0,
+ "min retest p": 0.18375818663167215,
+ "flagged": [
+  {
+   "outbreak": 1,
+   "time": 23,
+   "node": 14,
+   "q": 0.4999999999999998,
+   "P_hat": 0.5116,
+   "p-value": 0.0005301136499828006,
+   "P_hat retest": 0.500075,
+   "p-value retest": 0.4741483300149057
+  },
+  {
+   "outbreak": 1,
+   "time": 24,
+   "node": 14,
+   "q": 0.4999999999999998,
+   "P_hat": 0.5116,
+   "p-value": 0.0005301136499828006,
+   "P_hat retest": 0.50101,
+   "p-value retest": 0.18375818663167215
+  },
+  {
+   "outbreak": 3,
+   "time": 35,
+   "node": 1210,
+   "q": 0.125,
+   "P_hat": 0.13425,
+   "p-value": 4.670226253209708e-05,
+   "P_hat retest": 0.12378,
+   "p-value retest": 0.9509965935244744
+  }
+ ]
+}

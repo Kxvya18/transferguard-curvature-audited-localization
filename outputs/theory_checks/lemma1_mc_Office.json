@@ -1,0 +1,100 @@
+{
+ "network": "Office",
+ "outbreaks": 20,
+ "cells": 44160,
+ "flagged (p < 1e-3)": 9,
+ "real violations (retest p < 0.01/cells)": 0,
+ "min retest p": 0.1771977292376124,
+ "flagged": [
+  {
+   "outbreak": 10,
+   "time": 69,
+   "node": 18,
+   "q": 0.375,
+   "P_hat": 0.3857,
+   "p-value": 0.0009253638939204252,
+   "P_hat retest": 0.37435,
+   "p-value retest": 0.7266228995274635
+  },
+  {
+   "outbreak": 10,
+   "time": 70,
+   "node": 18,
+   "q": 0.375,
+   "P_hat": 0.3857,
+   "p-value": 0.0009253638939204252,
+   "P_hat retest": 0.375275,
+   "p-value retest": 0.4005572987065827
+  },
+  {
+   "outbreak": 10,
+   "time": 71,
+   "node": 18,
+   "q": 0.375,
+   "P_hat": 0.3857,
+   "p-value": 0.0009253638939204252,
+   "P_hat retest": 0.37556,
+   "p-value retest": 0.3032284052938534
+  },
+  {
+   "outbreak": 10,
+   "time": 72,
+   "node": 18,
+   "q": 0.375,
+   "P_hat": 0.3857,
+   "p-value": 0.0009253638939204252,
+   "P_hat retest": 0.37565,
+   "p-value retest": 0.2748337930724621
+  },
+  {
+   "outbreak": 10,
+   "time": 73,
+   "node": 18,
+   "q": 0.375,
+   "P_hat": 0.3857,
+   "p-value": 0.0009253638939204252,
+   "P_hat retest": 0.37532,
+   "p-value retest": 0.38458157346579314
+  },
+  {
+   "outbreak": 10,
+   "time": 74,
+   "node": 18,
+   "q": 0.375,
+   "P_hat": 0.3857,
+   "p-value": 0.0009253638939204252,
+   "P_hat retest": 0.376005,
+   "p-value retest": 0.1771977292376124
+  },
+  {
+   "outbreak": 10,
+   "time": 75,
+   "node": 18,
+   "q": 0.375,
+   "P_hat": 0.3857,
+   "p-value": 0.0009253638939204252,
+   "P_hat retest": 0.374255,
+   "p-value retest": 0.7550318324157165
+  },
+  {
+   "outbreak": 10,
+   "time": 76,
+   "node": 18,
+   "q": 0.375,
+   "P_hat": 0.3857,
+   "p-value": 0.0009253638939204252,
+   "P_hat retest": 0.374825,
+   "p-value retest": 0.5650478819410444
+  },
+  {
+   "outbreak": 10,
+   "time": 77,
+   "node": 18,
+   "q": 0.375,
+   "P_hat": 0.3857,
+   "p-value": 0.0009253638939204252,
+   "P_hat retest": 0.37542,
+   "p-value retest": 0.3498099326464189
+  }
+ ]
+}

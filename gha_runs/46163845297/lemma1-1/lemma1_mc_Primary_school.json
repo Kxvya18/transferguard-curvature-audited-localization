@@ -1,0 +1,9 @@
+{
+ "network": "Primary school",
+ "outbreaks": 20,
+ "cells": 38720,
+ "flagged (p < 1e-3)": 0,
+ "real violations (retest p < 0.01/cells)": 0,
+ "min retest p": null,
+ "flagged": []
+}

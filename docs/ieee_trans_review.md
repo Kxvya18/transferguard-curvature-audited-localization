@@ -456,3 +456,12 @@ Rule:
 - Pass = G and H and C: the two-stage localizer becomes the paper's method, with MF as its first
   stage. Otherwise MF stays the method and the two-stage result is reported as a measured
   negative (or as an optional refinement if only C fails).
+
+### 12.3 Lemma 1 on real networks: confirmed (GitHub run 46163845297)
+
+Exact binomial test of every (node, time) cell, true source, 20 outbreaks x 6 networks (828,240
+cells): 17 cells with p < 1e-3, all retested with 200,000 fresh runs, none significant (smallest
+retest p = 0.18; Bonferroni threshold 0.01 / cells). **Zero violations of Lemma 1.** The 14-226
+"violations" in 12.2 were an artefact of the noise test there (standard error from P_hat, 0 when
+all or no runs are infected). The marginal bound's single flagged cell (Email-Eu) used the same
+test and is treated the same way: no claim of a violation.
