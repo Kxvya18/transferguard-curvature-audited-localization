@@ -338,3 +338,38 @@ own setting (full final snapshot) it is reported to beat belief propagation."
 Notes: one Office job hit the 6 h limit; its outbreaks 20-23 were rerun alone (same outbreaks,
 same seeds). ANN runs are not bit-reproducible on CPU (2 of the 8 pilot outbreaks changed rank
 on rerun, both among zero-mass ties).
+
+## 12. Theory as the centre: Step 2 pilot, rules fixed before running (2026-11-28)
+
+Decision with the user: the theory becomes the centre of the paper. The chain is
+(1) MF likelihood = exact likelihood of a product (independent-observer) model;
+(2) a computable bound on MF's error, per network and per outbreak (localization/mf_bound.py);
+(3) posterior/ranking guarantee: E[TV(exact posterior, MF posterior) | A] <= 2 TV(J_A, J~_A)
+    <= 3 eps / P(A), and loss in top-1 accuracy or MRR <= 2 x that TV.
+Known parts and their sources: Lemma 1 (MF >= exact for SI, Harris/FKG; Cator & Van Mieghem 2014
+for SIS; their SIR claim is disputed, Rodriguez et al. 2018, so we state SI only); message passing
+exact on trees / on temporal networks without time-respecting non-backtracking cycles
+(Wilkinson & Sharkey 2014; Koher et al. 2019); NIMFA error rates on large static networks
+(Horvath & Keliger 2022; Keliger & Rath 2024). New: a finite, per-instance, computable bound on
+temporal networks, and its use for a guarantee on source localization.
+
+Pilot (experiments/verify_mf_bound.py, experiments/pilot_mf_bound.py; GitHub Actions):
+- Tiny graphs, exact enumeration, 2 x 300 instances: every inequality of the chain checked.
+- Real networks: Hospital, Primary school, Office, High school, Email-Eu, CollegeMsg; first 20
+  outbreaks of the BP comparison (seed 101); true start and rate given (isolates model error).
+
+Rules:
+- **Validity (any failure: stop, find the error, nothing else proceeds):** V1 zero failures of
+  L1/B1/B2/P1 on the tiny graphs; V2 on real networks, zero violations of the marginal bound and of
+  Lemma 1 beyond 4 Monte Carlo standard errors, and mean TV(MF, exact) <= mean posterior bound
+  + mean particle-filter noise, per network.
+- **Usefulness (decides whether the bound carries the paper):** U1 median (bound / true max
+  marginal error) <= 3 on at least 4 of 6 networks; U2 median posterior bound < 0.25 (ranking-loss
+  bound < 0.5) on at least 4 of 6; U3 the bound orders the 6 networks as the true error does
+  (Spearman >= 0.8). Pass = U1, U2 and U3.
+- The rule stated to the user said "for the better of mean field and message passing": the
+  bound exists so far for mean field only. Message passing's true error is measured here; if MF
+  fails U1-U3 and message passing's error is much smaller, the next step is the message-passing
+  bound (non-backtracking cycles), not a weaker claim.
+- If it fails: the bound is kept as a correct but loose result, and the user is told before the
+  paper is built around it.

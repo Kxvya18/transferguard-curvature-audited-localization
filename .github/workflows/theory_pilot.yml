@@ -1,0 +1,53 @@
+# Step 2 pilot (docs/ieee_trans_review.md section 12). Runs when this file changes.
+name: theory-pilot
+on:
+  workflow_dispatch:
+  push:
+    branches: [revision/ojcs-reviews]
+    paths: [.github/workflows/theory_pilot.yml]
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: verify-7, cmd: "python -W ignore -m experiments.verify_mf_bound 300 7"}
+          - {name: verify-8, cmd: "python -W ignore -m experiments.verify_mf_bound 300 8"}
+          - {name: pilot-hospital, cmd: "for i in 0 1 2 3; do SHARD=$i/4 python -W ignore -m experiments.pilot_mf_bound 'Hospital' 20 & done; wait"}
+          - {name: pilot-primary, cmd: "for i in 0 1 2 3; do SHARD=$i/4 python -W ignore -m experiments.pilot_mf_bound 'Primary school' 20 & done; wait"}
+          - {name: pilot-office, cmd: "for i in 0 1 2 3; do SHARD=$i/4 python -W ignore -m experiments.pilot_mf_bound 'Office' 20 & done; wait"}
+          - {name: pilot-highschool, cmd: "for i in 0 1 2 3; do SHARD=$i/4 python -W ignore -m experiments.pilot_mf_bound 'High school' 20 & done; wait"}
+          - {name: pilot-email, cmd: "for i in 0 1 2 3; do SHARD=$i/4 python -W ignore -m experiments.pilot_mf_bound 'Email-Eu' 20 & done; wait"}
+          - {name: pilot-college, cmd: "for i in 0 1 2 3; do SHARD=$i/4 python -W ignore -m experiments.pilot_mf_bound 'CollegeMsg' 20 & done; wait"}
+    env:
+      OMP_NUM_THREADS: "1"
+      OPENBLAS_NUM_THREADS: "1"
+      MKL_NUM_THREADS: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install numpy scipy networkx
+      - name: Data (SNAP, Netzschleuder)
+        run: |
+          mkdir -p data/raw/temporal data/raw/sociopatterns
+          for f in CollegeMsg.txt.gz email-Eu-core-temporal.txt.gz; do curl -sSfL "https://snap.stanford.edu/data/$f" -o "data/raw/temporal/$f"; done
+          for n in sp_hospital sp_office sp_primary_school; do curl -sSfL "https://networks.skewed.de/net/$n/files/$n.csv.zip" -o "data/raw/sociopatterns/$n.csv.zip"; done
+          curl -sSfL "https://networks.skewed.de/net/sp_high_school_new/files/2012.csv.zip" -o data/raw/sociopatterns/sp_high_school_2012.csv.zip
+      - run: |
+          set -o pipefail
+          ${{ matrix.cmd }} 2>&1 | tee run.log
+          if grep -q "Traceback" run.log; then echo "a process crashed"; exit 1; fi
+          n=$(find outputs/pilot_mf_bound outputs/theory_checks -name '*.jsonl' -newer README.md 2>/dev/null | wc -l)
+          echo "result files written: $n"; test "$n" -gt 0
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.name }}
+          path: |
+            outputs/pilot_mf_bound/*.jsonl
+            outputs/theory_checks/verify_mf_bound_*.jsonl
+            run.log
