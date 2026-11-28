@@ -431,3 +431,28 @@ gave Hospital 0.473 vs 0.447, Office 0.558 vs 0.580, Primary school 0.391 vs 0.4
 school, High school or CollegeMsg. The headline "near-optimal" is withdrawn as a general claim.
 Consequence: there is accuracy to gain above MF on some networks, from better per-grid-point
 posteriors (term 2 of Theorem 1(a)); MF's weights (term 1) remain the reliable part (X1/X2).
+
+## 13. Two-stage localizer pilot, rule fixed before running (2026-11-28)
+
+Method (localization/two_stage.py): mean field gives the weights over (start, rate) and the
+per-grid-point posteriors; for the grid points holding 90% of the weight (at most 8) and the k
+people with the highest mean-field score, the per-grid-point posterior within the top k is replaced
+by the exact likelihood (particle filter, 1000 particles); the weights are never taken from the
+particle filter. Motivation: Theorem 1(a); X1/X2 (MF weights reliable); 12.2 (MF per-grid
+posteriors trail the exact likelihood on Primary school, CollegeMsg, High school).
+
+Pilot: start and rate unknown; first 40 outbreaks of the BP comparison (seed 101) on all 6 real
+networks; k = 10 is the method (k = 5, 20 reported as sensitivity, same particle-filter runs).
+Paired bootstrap 95% intervals on reciprocal rank against MF (same run) and against BP at damping
+0.8 (main table, same outbreaks).
+
+Rule:
+- **Gain (G):** on the networks where told MF trails the exact likelihood (Primary school,
+  CollegeMsg, High school), two-stage minus MF has its interval above 0 on at least 2 of 3, and the
+  mean over the 3 is at least +0.05.
+- **No harm (H):** on Hospital, Office, Email-Eu, each two-stage minus MF interval has lower end
+  >= -0.05.
+- **Cost (C):** median seconds per outbreak below BP's median (main table) on at least 4 of 6.
+- Pass = G and H and C: the two-stage localizer becomes the paper's method, with MF as its first
+  stage. Otherwise MF stays the method and the two-stage result is reported as a measured
+  negative (or as an optional refinement if only C fails).

@@ -1,0 +1,44 @@
+# Two-stage localizer pilot (docs/ieee_trans_review.md section 13). Runs when this file changes.
+name: two-stage-pilot
+on:
+  workflow_dispatch:
+  push:
+    branches: [revision/ojcs-reviews]
+    paths: [.github/workflows/two_stage_pilot.yml]
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    strategy:
+      fail-fast: false
+      matrix:
+        net: ["Hospital", "Primary school", "Office", "High school", "Email-Eu", "CollegeMsg"]
+        half: [0, 1]
+    env:
+      OMP_NUM_THREADS: "1"
+      OPENBLAS_NUM_THREADS: "1"
+      MKL_NUM_THREADS: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install numpy scipy networkx
+      - name: Data
+        run: |
+          mkdir -p data/raw/temporal data/raw/sociopatterns
+          for f in CollegeMsg.txt.gz email-Eu-core-temporal.txt.gz; do curl -sSfL "https://snap.stanford.edu/data/$f" -o "data/raw/temporal/$f"; done
+          for n in sp_hospital sp_office sp_primary_school; do curl -sSfL "https://networks.skewed.de/net/$n/files/$n.csv.zip" -o "data/raw/sociopatterns/$n.csv.zip"; done
+          curl -sSfL "https://networks.skewed.de/net/sp_high_school_new/files/2012.csv.zip" -o data/raw/sociopatterns/sp_high_school_2012.csv.zip
+      - run: |
+          set -o pipefail
+          { for i in 0 1 2 3; do SHARD=$((4 * ${{ matrix.half }} + i))/8 python -W ignore -m experiments.pilot_two_stage "${{ matrix.net }}" 40 & done; wait; } 2>&1 | tee run.log
+          if grep -q "Traceback" run.log; then echo "a process crashed"; exit 1; fi
+          n=$( (find outputs/pilot_two_stage -name '*.jsonl' 2>/dev/null || true) | wc -l); echo "result files: $n"; test "$n" -gt 0
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: two-stage-${{ strategy.job-index }}
+          path: |
+            outputs/pilot_two_stage/*.jsonl
+            run.log
