@@ -395,3 +395,39 @@ networks from the Step 2 rerun (exact = particle filter, its noise from a second
   the trimmed bound between the two particle-filter runs plus 0.05 (it is not just noise).
 - If not: no ranking theorem is claimed; the paper keeps Lemma 1, Theorem 1 (tight), the
   computable bound as a minor correct result, DMP exactness on forests, and the measured mechanism.
+
+### 12.2 Results of Step 2 (full) and of the ranking pilot (GitHub runs 46159667666, 46160292706)
+
+Step 2, 20 outbreaks x 6 networks, true start and rate given:
+
+| Network | MF max marginal error (median) | MP | bound / true error | posterior bound | TV(MF, exact post.) | TV(MP, exact) | PF noise | MRR MF / exact (told) |
+|---|---|---|---|---|---|---|---|---|
+| CollegeMsg | 0.401 | 0.125 | 2.5 | 4.9 | 0.392 | 0.407 | 0.118 | 0.552 / 0.761 |
+| Email-Eu | 0.202 | 0.115 | 4.0 | 9.3 | 0.249 | 0.243 | 0.088 | 0.703 / 0.717 |
+| High school | 0.505 | 0.342 | 2.0 | 3.7 | 0.301 | 0.262 | 0.082 | 0.513 / 0.556 |
+| Hospital | 0.134 | 0.105 | 7.4 | 3.5 | 0.129 | 0.123 | 0.017 | 0.588 / 0.661 |
+| Office | 0.447 | 0.293 | 2.2 | 4.5 | 0.146 | 0.099 | 0.035 | 0.734 / 0.770 |
+| Primary school | 0.213 | 0.153 | 4.8 | 3.1 | 0.469 | 0.453 | 0.133 | 0.270 / 0.528 |
+
+- Validity: the marginal bound held everywhere except 1 cell (Email-Eu); "Lemma 1 violations" were
+  flagged in 14-226 cells per network. Both use a noise test with se from P_hat, which is 0 when all
+  (or no) runs are infected, so they may be Monte Carlo artefacts; Lemma 1 holds exactly on 1,200
+  enumerated tiny instances. **Under check** (experiments/check_lemma1_mc.py, exact binomial test,
+  retest with 200,000 runs, Bonferroni). Nothing about Lemma 1 is claimed until it reports.
+- Usefulness U1-U3: **fail** (U2: posterior bound > 1 on every network). The bound is kept only as
+  a correct (pending the check above) but loose result.
+
+Ranking pilot (rule 12.1): validity passed (800 exact tiny instances, trimmed bound >= TV always,
+median bound / TV = 1.09). Real networks: median trimmed bound 0.10 (Hospital), 0.21 (Office),
+0.42-0.78 elsewhere (P1: 2 of 6, needs 4); Delta_S / max|eps|_S = 0.68-1.12 (P2: 0 of 6).
+**Fail: MF's likelihood error is not common to the candidates.** No ranking theorem is claimed.
+
+**New evidence that changes a verdict:** told the true start and rate, MF ranks the source clearly
+worse than the exact likelihood on CollegeMsg (0.552 vs 0.761) and Primary school (0.270 vs
+0.528), and somewhat worse on Hospital (0.588 vs 0.661); 20 outbreaks each, candidates restricted to
+people with a contact at the true start. The earlier pilot (40 outbreaks, told; all candidates)
+gave Hospital 0.473 vs 0.447, Office 0.558 vs 0.580, Primary school 0.391 vs 0.432, High school
+0.485 vs 0.590. So "MF is near-optimal" holds on Hospital, Office and Email-Eu, not on Primary
+school, High school or CollegeMsg. The headline "near-optimal" is withdrawn as a general claim.
+Consequence: there is accuracy to gain above MF on some networks, from better per-grid-point
+posteriors (term 2 of Theorem 1(a)); MF's weights (term 1) remain the reliable part (X1/X2).
