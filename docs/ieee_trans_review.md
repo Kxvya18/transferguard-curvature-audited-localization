@@ -490,3 +490,31 @@ Rule of section 13:
   (+0.05, significant) but not on the networks chosen in advance as having the most room, so no
   general claim is made. It is not promoted to "optional refinement" (the rule allowed that only
   if cost alone failed).
+
+## 14. Information-limit pilot, rule fixed before running (2026-11-28)
+
+Question: when the start and rate are unknown (the paper's setting), how far is mean field from the
+exact posterior under the same model and grid, and how much accuracy does not knowing the start
+and rate cost even the exact posterior? Earlier evidence (pilot_exact_is, 40 outbreaks, 200
+particles) suggests the second is larger than the first.
+
+Run (experiments/pilot_bayes_limit.py): first 40 outbreaks of the BP comparison (seed 101) on all
+6 networks; exact = particle filter on every feasible candidate x every grid point (8 starts x 5
+rates), 2 independent halves of 500 particles (average = 1000-particle estimate; halves give its
+noise); exact told = particle filter at the true start and rate; MF untold and told.
+
+Scope stated in advance: "exact" means the exact posterior under the model and grid mean field
+uses (uniform prior over grid points and feasible people). It is the best ranking that model can
+give; it is not a guaranteed ceiling for outbreaks generated with a different start-time prior.
+
+Rule (paired bootstrap 95% intervals on reciprocal rank):
+- **A (MF reaches the model's limit):** MF - Exact has lower end >= -0.03 on at least 4 of 6
+  networks.
+- **B (information loss dominates):** (Exact told - Exact) - (Exact - MF) has its interval above 0 on
+  at least 4 of 6 networks.
+- Noise check: |MRR(half 1) - MRR(half 2)| reported per network; if it exceeds 0.03 on a network,
+  that network's A and B are reported but not counted.
+- Pass = A and B: the paper's second pillar becomes "mean field reaches the exact posterior under
+  unknown start and rate; what remains is information the reports do not contain", and the
+  decomposition is developed as theory. If A fails: no near-optimality claim of any kind. If only B
+  fails: A is reported, with no information-loss claim.

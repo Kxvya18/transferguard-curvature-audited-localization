@@ -1,0 +1,67 @@
+# Information-limit pilot (docs/ieee_trans_review.md section 14). Runs when this file changes.
+name: bayes-limit-pilot
+on:
+  workflow_dispatch:
+  push:
+    branches: [revision/ojcs-reviews]
+    paths: [.github/workflows/bayes_limit_pilot.yml]
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        include:
+          - {name: limit-hospital-0, cmd: "{ for i in 0 1 2 3; do SHARD=$i/8 python -W ignore -m experiments.pilot_bayes_limit 'Hospital' 40 & done; wait; }"}
+          - {name: limit-hospital-1, cmd: "{ for i in 4 5 6 7; do SHARD=$i/8 python -W ignore -m experiments.pilot_bayes_limit 'Hospital' 40 & done; wait; }"}
+          - {name: limit-primary_school-0, cmd: "{ for i in 0 1 2 3; do SHARD=$i/8 python -W ignore -m experiments.pilot_bayes_limit 'Primary school' 40 & done; wait; }"}
+          - {name: limit-primary_school-1, cmd: "{ for i in 4 5 6 7; do SHARD=$i/8 python -W ignore -m experiments.pilot_bayes_limit 'Primary school' 40 & done; wait; }"}
+          - {name: limit-office-0, cmd: "{ for i in 0 1 2 3; do SHARD=$i/8 python -W ignore -m experiments.pilot_bayes_limit 'Office' 40 & done; wait; }"}
+          - {name: limit-office-1, cmd: "{ for i in 4 5 6 7; do SHARD=$i/8 python -W ignore -m experiments.pilot_bayes_limit 'Office' 40 & done; wait; }"}
+          - {name: limit-high_school-0, cmd: "{ for i in 0 1 2 3; do SHARD=$i/8 python -W ignore -m experiments.pilot_bayes_limit 'High school' 40 & done; wait; }"}
+          - {name: limit-high_school-1, cmd: "{ for i in 4 5 6 7; do SHARD=$i/8 python -W ignore -m experiments.pilot_bayes_limit 'High school' 40 & done; wait; }"}
+          - {name: limit-email-eu-0, cmd: "{ for i in 0 1 2 3; do SHARD=$i/20 python -W ignore -m experiments.pilot_bayes_limit 'Email-Eu' 40 & done; wait; }"}
+          - {name: limit-email-eu-1, cmd: "{ for i in 4 5 6 7; do SHARD=$i/20 python -W ignore -m experiments.pilot_bayes_limit 'Email-Eu' 40 & done; wait; }"}
+          - {name: limit-email-eu-2, cmd: "{ for i in 8 9 10 11; do SHARD=$i/20 python -W ignore -m experiments.pilot_bayes_limit 'Email-Eu' 40 & done; wait; }"}
+          - {name: limit-email-eu-3, cmd: "{ for i in 12 13 14 15; do SHARD=$i/20 python -W ignore -m experiments.pilot_bayes_limit 'Email-Eu' 40 & done; wait; }"}
+          - {name: limit-email-eu-4, cmd: "{ for i in 16 17 18 19; do SHARD=$i/20 python -W ignore -m experiments.pilot_bayes_limit 'Email-Eu' 40 & done; wait; }"}
+          - {name: limit-collegemsg-0, cmd: "{ for i in 0 1 2 3; do SHARD=$i/40 python -W ignore -m experiments.pilot_bayes_limit 'CollegeMsg' 40 & done; wait; }"}
+          - {name: limit-collegemsg-1, cmd: "{ for i in 4 5 6 7; do SHARD=$i/40 python -W ignore -m experiments.pilot_bayes_limit 'CollegeMsg' 40 & done; wait; }"}
+          - {name: limit-collegemsg-2, cmd: "{ for i in 8 9 10 11; do SHARD=$i/40 python -W ignore -m experiments.pilot_bayes_limit 'CollegeMsg' 40 & done; wait; }"}
+          - {name: limit-collegemsg-3, cmd: "{ for i in 12 13 14 15; do SHARD=$i/40 python -W ignore -m experiments.pilot_bayes_limit 'CollegeMsg' 40 & done; wait; }"}
+          - {name: limit-collegemsg-4, cmd: "{ for i in 16 17 18 19; do SHARD=$i/40 python -W ignore -m experiments.pilot_bayes_limit 'CollegeMsg' 40 & done; wait; }"}
+          - {name: limit-collegemsg-5, cmd: "{ for i in 20 21 22 23; do SHARD=$i/40 python -W ignore -m experiments.pilot_bayes_limit 'CollegeMsg' 40 & done; wait; }"}
+          - {name: limit-collegemsg-6, cmd: "{ for i in 24 25 26 27; do SHARD=$i/40 python -W ignore -m experiments.pilot_bayes_limit 'CollegeMsg' 40 & done; wait; }"}
+          - {name: limit-collegemsg-7, cmd: "{ for i in 28 29 30 31; do SHARD=$i/40 python -W ignore -m experiments.pilot_bayes_limit 'CollegeMsg' 40 & done; wait; }"}
+          - {name: limit-collegemsg-8, cmd: "{ for i in 32 33 34 35; do SHARD=$i/40 python -W ignore -m experiments.pilot_bayes_limit 'CollegeMsg' 40 & done; wait; }"}
+          - {name: limit-collegemsg-9, cmd: "{ for i in 36 37 38 39; do SHARD=$i/40 python -W ignore -m experiments.pilot_bayes_limit 'CollegeMsg' 40 & done; wait; }"}
+    env:
+      OMP_NUM_THREADS: "1"
+      OPENBLAS_NUM_THREADS: "1"
+      MKL_NUM_THREADS: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install numpy scipy networkx
+      - name: Data
+        run: |
+          mkdir -p data/raw/temporal data/raw/sociopatterns
+          for f in CollegeMsg.txt.gz email-Eu-core-temporal.txt.gz; do curl -sSfL "https://snap.stanford.edu/data/$f" -o "data/raw/temporal/$f"; done
+          for n in sp_hospital sp_office sp_primary_school; do curl -sSfL "https://networks.skewed.de/net/$n/files/$n.csv.zip" -o "data/raw/sociopatterns/$n.csv.zip"; done
+          curl -sSfL "https://networks.skewed.de/net/sp_high_school_new/files/2012.csv.zip" -o data/raw/sociopatterns/sp_high_school_2012.csv.zip
+      - run: |
+          set -o pipefail
+          ${{ matrix.cmd }} 2>&1 | tee run.log
+          if grep -q "Traceback" run.log; then echo "a process crashed"; exit 1; fi
+          n=$( (find outputs/pilot_bayes_limit -name '*.jsonl' 2>/dev/null || true) | wc -l); echo "result files: $n"; test "$n" -gt 0
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.name }}
+          path: |
+            outputs/pilot_bayes_limit/*.jsonl
+            run.log
