@@ -1,4 +1,4 @@
-# Step 2 pilot (docs/ieee_trans_review.md section 12). Runs when this file changes.
+# Step 2 pilot (docs/ieee_trans_review.md section 12). Rerun 2: wait fixed (it ran in the pipe's subshell), per-candidate log-likelihoods saved. Runs when this file changes.
 name: theory-pilot
 on:
   workflow_dispatch:
@@ -13,14 +13,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {name: verify-7, cmd: "python -W ignore -m experiments.verify_mf_bound 300 7"}
-          - {name: verify-8, cmd: "python -W ignore -m experiments.verify_mf_bound 300 8"}
-          - {name: pilot-hospital, cmd: "for i in 0 1 2 3; do SHARD=$i/4 python -W ignore -m experiments.pilot_mf_bound 'Hospital' 20 & done; wait"}
-          - {name: pilot-primary, cmd: "for i in 0 1 2 3; do SHARD=$i/4 python -W ignore -m experiments.pilot_mf_bound 'Primary school' 20 & done; wait"}
-          - {name: pilot-office, cmd: "for i in 0 1 2 3; do SHARD=$i/4 python -W ignore -m experiments.pilot_mf_bound 'Office' 20 & done; wait"}
-          - {name: pilot-highschool, cmd: "for i in 0 1 2 3; do SHARD=$i/4 python -W ignore -m experiments.pilot_mf_bound 'High school' 20 & done; wait"}
-          - {name: pilot-email, cmd: "for i in 0 1 2 3; do SHARD=$i/4 python -W ignore -m experiments.pilot_mf_bound 'Email-Eu' 20 & done; wait"}
-          - {name: pilot-college, cmd: "for i in 0 1 2 3; do SHARD=$i/4 python -W ignore -m experiments.pilot_mf_bound 'CollegeMsg' 20 & done; wait"}
+          - {name: pilot-hospital, cmd: "{ for i in 0 1 2 3; do SHARD=$i/4 python -W ignore -m experiments.pilot_mf_bound 'Hospital' 20 & done; wait; }"}
+          - {name: pilot-primary, cmd: "{ for i in 0 1 2 3; do SHARD=$i/4 python -W ignore -m experiments.pilot_mf_bound 'Primary school' 20 & done; wait; }"}
+          - {name: pilot-office, cmd: "{ for i in 0 1 2 3; do SHARD=$i/4 python -W ignore -m experiments.pilot_mf_bound 'Office' 20 & done; wait; }"}
+          - {name: pilot-highschool, cmd: "{ for i in 0 1 2 3; do SHARD=$i/4 python -W ignore -m experiments.pilot_mf_bound 'High school' 20 & done; wait; }"}
+          - {name: pilot-email, cmd: "{ for i in 0 1 2 3; do SHARD=$i/4 python -W ignore -m experiments.pilot_mf_bound 'Email-Eu' 20 & done; wait; }"}
+          - {name: pilot-college, cmd: "{ for i in 0 1 2 3; do SHARD=$i/4 python -W ignore -m experiments.pilot_mf_bound 'CollegeMsg' 20 & done; wait; }"}
     env:
       OMP_NUM_THREADS: "1"
       OPENBLAS_NUM_THREADS: "1"
@@ -41,7 +39,7 @@ jobs:
           set -o pipefail
           ${{ matrix.cmd }} 2>&1 | tee run.log
           if grep -q "Traceback" run.log; then echo "a process crashed"; exit 1; fi
-          n=$(find outputs/pilot_mf_bound outputs/theory_checks -name '*.jsonl' -newer README.md 2>/dev/null | wc -l)
+          n=$( (find outputs/pilot_mf_bound -name '*.jsonl' -newer README.md 2>/dev/null || true) | wc -l)
           echo "result files written: $n"; test "$n" -gt 0
       - if: always()
         uses: actions/upload-artifact@v4

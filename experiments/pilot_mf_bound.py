@@ -107,7 +107,10 @@ def main(name, count):
                     "TV(MF, exact)": tv(post_mf, post_1), "TV(MP, exact)": tv(post_mp, post_1),
                     "TV(exact, exact rerun)": tv(post_1, post_2),
                     "rank MF": rank(post_mf, k), "rank MP": rank(post_mp, k), "rank exact": rank(post_1, k),
-                    "seconds": time.time() - start})
+                    "seconds": time.time() - start,
+                    # per-candidate log-likelihoods (true source at index "source index"), for later analysis
+                    "source index": k, "loglik MF": [float(x) for x in mf_ll], "loglik MP": [float(x) for x in mp_ll],
+                    "loglik exact 1": [float(x) for x in pf1], "loglik exact 2": [float(x) for x in pf2]})
         with path.open("a") as h:
             h.write(json.dumps(row) + "\n")
         print(done, {key: (round(v, 4) if isinstance(v, float) else v) for key, v in row.items()}, flush=True)
