@@ -373,3 +373,25 @@ Rules:
   bound (non-backtracking cycles), not a weaker claim.
 - If it fails: the bound is kept as a correct but loose result, and the user is told before the
   paper is built around it.
+
+### 12.1 Ranking-theorem pilot, rule fixed before running (2026-11-28)
+
+Partial Step 2 result (6 outbreaks; the full rerun is running): the MF bound is valid (0 failures
+in 600 exact tiny instances; 0 violations on real data) but vacuous on real networks (bound = 1;
+true MF marginal error 0.01-0.62, message passing 0.006-0.43), while MF ranks the source exactly
+as the exact posterior in every outbreak. Hypothesis: MF's likelihood error is largely common to
+all candidate sources, so it cancels in the posterior. Theorem 1(b) turns that into a bound:
+TV(exact posterior, MF posterior) <= tanh(Delta / 4), Delta = spread of the log-likelihood errors
+across candidates; trimmed form (localization/ranking_bound.py) for candidates outside the main
+posterior mass. A theorem bounding Delta would be the new result; this pilot decides whether to
+attempt it.
+
+Measured (experiments/pilot_ranking.py): tiny graphs, exact enumeration (2 x 400 instances); real
+networks from the Step 2 rerun (exact = particle filter, its noise from a second run).
+- **Validity:** trimmed bound >= true TV in every tiny instance (exact). Any failure: stop.
+- **Promise (attempt the proof only if all hold):** on at least 4 of 6 real networks,
+  (P1) median trimmed bound <= 0.25, and (P2) median Delta_S / max|eps|_S <= 0.3 (the error is
+  mostly common to the main candidates), and (P3) the trimmed bound for MF is no more than twice
+  the trimmed bound between the two particle-filter runs plus 0.05 (it is not just noise).
+- If not: no ranking theorem is claimed; the paper keeps Lemma 1, Theorem 1 (tight), the
+  computable bound as a minor correct result, DMP exactness on forests, and the measured mechanism.

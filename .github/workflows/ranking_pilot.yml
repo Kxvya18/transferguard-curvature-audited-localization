@@ -1,0 +1,27 @@
+# Ranking-theorem pilot, exact tiny-graph part (docs/ieee_trans_review.md section 12.1). Runs when this file changes.
+name: ranking-pilot
+on:
+  workflow_dispatch:
+  push:
+    branches: [revision/ojcs-reviews]
+    paths: [.github/workflows/ranking_pilot.yml]
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        seed: [11, 12]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install numpy scipy networkx
+      - run: python -W ignore -m experiments.pilot_ranking tiny 400 ${{ matrix.seed }}
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ranking-tiny-${{ matrix.seed }}
+          path: outputs/pilot_ranking/*.jsonl
