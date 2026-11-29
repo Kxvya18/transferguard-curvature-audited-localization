@@ -542,3 +542,31 @@ Rule (paired bootstrap 95% intervals on reciprocal rank):
   "MF is within 0.07 of the exact posterior or level, once start and rate are unknown" is withdrawn.
 - New fact: the exact posterior beats BP (damping 0.8, same outbreaks: 0.312, 0.208, 0.504, 0.421,
   0.419, 0.396) on every network, by +0.03 to +0.20, at 1-80x BP's time.
+
+## 15. Two-axis framework pilot, rule fixed before running (2026-11-29)
+
+Idea: every localizer gives weights over (start, rate) guesses and, within each guess, a posterior
+over people. Theorem 1(a) bounds the distance to the exact posterior by axis 1 (weights) + axis 2
+(people within a guess). Hypothesis: where a method's error sits on these two axes explains all the
+findings (BP's non-convergence = axis 1; MF's loss to the exact posterior = axis 2; two-stage fixes
+axis 2 only within the top 10; Biazzo's mode-seeking = extreme axis 2) and predicts accuracy.
+Literature check: no prior decomposition of localization error across methods found (Altarelli et
+al. 2014 and Lokhov et al. 2014 discuss Bethe evidence and the product approximation separately;
+the small-coupling dynamic cavity of 2023 is a related Bayesian mean-field method, to be cited).
+
+Pilot (experiments/pilot_two_axis.py, localization/axes.py): start and rate unknown; first 40
+outbreaks of the BP comparison (CollegeMsg: 20, cost); exact = particle filter (2 x 500 particles)
+on every feasible person x 40 guesses. Localizers: MF, MP, BP (damping 0.8), and five built by
+mixing their two parts (hybrid, swap, MF weights + exact people, exact weights + MF people,
+two-stage). Biazzo et al. is not included (no per-guess table; cost); it stays a qualitative example.
+
+Rule (cells = localizer x network, 8 x 6 = 48):
+- **V (validity):** TV(P, P~) <= axis 1 + axis 2 in every outbreak and localizer. Any failure: stop.
+- **P2 (prediction across cells):** Spearman correlation between mean (axis 1 + axis 2) and measured
+  MRR loss (MRR exact - MRR localizer) >= 0.8.
+- **P3 (ordering within networks):** Kendall tau between the predicted and measured order of the 8
+  localizers >= 0.6 on at least 5 of 6 networks ("ranks the methods correctly" made precise).
+- Pass = V, P2, P3: the two-axis framework becomes the paper's unifying contribution. The
+  attributions (BP axis 1 > MF axis 1; MF axis 2 > MF axis 1) are reported, and claimed only where
+  they hold on at least 5 of 6 networks. If P2 or P3 fails, the framework is not claimed.
+- Noise: the particle filter's own axis values (half 1 vs half 2) are reported per network.
