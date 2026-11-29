@@ -570,3 +570,25 @@ Rule (cells = localizer x network, 8 x 6 = 48):
   attributions (BP axis 1 > MF axis 1; MF axis 2 > MF axis 1) are reported, and claimed only where
   they hold on at least 5 of 6 networks. If P2 or P3 fails, the framework is not claimed.
 - Noise: the particle filter's own axis values (half 1 vs half 2) are reported per network.
+
+### 15.1 Two-axis pilot result (run 46224786707; 5 of 6 networks, 40 outbreaks each)
+
+CollegeMsg (20 outbreaks) is still running; the verdict does not depend on it (see P3).
+Summary: `python experiments/summarize_two_axis.py outputs/pilot_two_axis`.
+
+- **V: passes.** 0 violations in 1,600 (outbreak, localizer) pairs; Theorem 1(a) holds as proved.
+- **P2: fails so far.** Spearman 0.61 over 40 cells (needs >= 0.8).
+- **P3: fails, already decided.** Kendall tau: Email-Eu 0.79, High school 0.64, Hospital 0.50,
+  Primary school 0.36, Office 0.07, so 2 of 5 networks reach 0.6. At most 3 of 6 can, and the rule
+  needs 5.
+- **Verdict: the two-axis framework is not claimed as the paper's unifying contribution.** The bound
+  is valid but does not predict accuracy well enough. The main reason: TV to the exact posterior
+  and MRR measure different things. Mixed localizers can have a large TV and still rank the source
+  well. For example, on Hospital, Hybrid has TV 0.52 and MRR 0.364, while MF has TV 0.15 and MRR
+  0.318.
+- **Attributions (descriptive, 5 of 5 networks so far):** BP's axis 1 > MF's axis 1 (BP 0.30-0.89 vs
+  MF 0.14-0.32), and MF's axis 2 > MF's axis 1 on every network. MP sits on top of MF on both axes.
+  Particle-filter noise: axis 1 0.01-0.07, axis 2 0.03-0.14 (Email-Eu has the most noise).
+- **Side finding:** replacing MF's people with the exact ones (MF weights + exact people; two-stage)
+  gives no MRR gain on Primary school or Office, and +0.06 (High school) or +0.025 (Email-Eu). The
+  remaining loss to the exact posterior is spread over both axes, which is consistent with section 13.1.
