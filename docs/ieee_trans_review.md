@@ -571,9 +571,11 @@ Rule (cells = localizer x network, 8 x 6 = 48):
   they hold on at least 5 of 6 networks. If P2 or P3 fails, the framework is not claimed.
 - Noise: the particle filter's own axis values (half 1 vs half 2) are reported per network.
 
-### 15.1 Two-axis pilot result (run 46224786707; 5 of 6 networks, 40 outbreaks each)
+### 15.1 Two-axis pilot result (run 46224786707; 40 outbreaks per network, CollegeMsg 18 of 20)
 
-CollegeMsg (20 outbreaks) is still running; the verdict does not depend on it (see P3).
+Final update: CollegeMsg finished with 18 outbreaks (one job hit the 6 h limit). Over all 6
+networks: V 0 violations; P2 Spearman 0.56 over 48 cells; P3 2 of 6 (CollegeMsg tau -0.07). The
+verdict is unchanged. The figures below were first computed on 5 networks.
 Summary: `python experiments/summarize_two_axis.py outputs/pilot_two_axis`.
 
 - **V: passes.** 0 violations in 1,600 (outbreak, localizer) pairs; Theorem 1(a) holds as proved.
