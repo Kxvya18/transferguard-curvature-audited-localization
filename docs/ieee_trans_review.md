@@ -518,3 +518,27 @@ Rule (paired bootstrap 95% intervals on reciprocal rank):
   unknown start and rate; what remains is information the reports do not contain", and the
   decomposition is developed as theory. If A fails: no near-optimality claim of any kind. If only B
   fails: A is reported, with no information-loss claim.
+
+### 14.1 Information-limit pilot result (GitHub run 46167619857)
+
+40 outbreaks per network (CollegeMsg 34: 4 jobs hit the 6 h limit). Exact = particle filter,
+1000 particles, every feasible candidate x 40 grid points. MRR; paired bootstrap 95%.
+
+| Network | MF | Exact | Exact told | MF - Exact | (told - exact) - (exact - MF) | Halves differ | Exact s / outbreak |
+|---|---|---|---|---|---|---|---|
+| Hospital | 0.318 | 0.366 | 0.457 | -0.048 [-0.102, +0.003] | +0.043 [-0.063, +0.154] | 0.000 | 62 |
+| Primary school | 0.406 | 0.377 | 0.486 | +0.030 [-0.055, +0.119] | **+0.139 [+0.007, +0.271]** | 0.012 | 785 |
+| Office | 0.535 | 0.537 | 0.671 | -0.002 [-0.056, +0.053] | **+0.131 [+0.018, +0.244]** | 0.014 | 198 |
+| High school | 0.463 | 0.523 | 0.632 | **-0.060 [-0.124, -0.001]** | +0.049 [-0.068, +0.165] | 0.023 | 306 |
+| Email-Eu | 0.506 | 0.616 | 0.663 | **-0.110 [-0.195, -0.029]** | -0.064 [-0.217, +0.087] | 0.013 | 2128 |
+| CollegeMsg | 0.370 | 0.446 | 0.514 | -0.075 [-0.190, +0.032] | -0.007 [-0.207, +0.182] | 0.018 | 7651 |
+
+- A (MF - Exact lower end >= -0.03 on 4 of 6): 0 of 6. **Fail.** No near-optimality claim of any kind.
+- B (information loss dominates, interval above 0 on 4 of 6): 2 of 6. **Fail.** No information-loss claim.
+- Noise check passed everywhere (halves differ by <= 0.023).
+- **Correction to what was said before the pilot:** the earlier 200-particle reference understated
+  the exact posterior; with 1000 particles the exact posterior beats MF significantly on High school
+  and Email-Eu and by 0.05-0.08 on Hospital and CollegeMsg (intervals across 0). The statement
+  "MF is within 0.07 of the exact posterior or level, once start and rate are unknown" is withdrawn.
+- New fact: the exact posterior beats BP (damping 0.8, same outbreaks: 0.312, 0.208, 0.504, 0.421,
+  0.419, 0.396) on every network, by +0.03 to +0.20, at 1-80x BP's time.

@@ -1,0 +1,2 @@
+{"network": "Email-Eu", "outbreak": 5, "candidates": 450, "source feasible": true, "MF": 16.0, "MF told": 2.0, "Exact": 1.0, "Exact half 1": 1.0, "Exact half 2": 1.0, "Exact told": 1.0, "true start on grid": false, "seconds MF": 0.857823371887207, "seconds exact": 2170.141573190689}
+{"network": "Email-Eu", "outbreak": 25, "candidates": 451, "source feasible": true, "MF": 2.0, "MF told": 3.0, "Exact": 1.0, "Exact half 1": 1.0, "Exact half 2": 1.0, "Exact told": 3.0, "true start on grid": false, "seconds MF": 0.6931359767913818, "seconds exact": 2092.8559713363647}
