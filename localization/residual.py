@@ -119,8 +119,7 @@ def train(records, seed: int = 0, max_epochs: int = 300, patience: int = 20, bat
         for i in range(0, len(fit), batch):
             optimizer.zero_grad()
             loss = 0.0
-            for j in rng.permutation(len(fit))[i:i + batch] if False else range(i, min(i + batch, len(fit))):
-                rec = fit[j]
+            for rec in fit[i:i + batch]:
                 logits = model(torch.as_tensor(rec["base"]), torch.as_tensor((rec["X"] - mean) / std))
                 loss = loss - torch.log_softmax(logits, 0)[_target(rec)]
             (loss / batch).backward()
