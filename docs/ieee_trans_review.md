@@ -594,3 +594,43 @@ Summary: `python experiments/summarize_two_axis.py outputs/pilot_two_axis`.
 - **Side finding:** replacing MF's people with the exact ones (MF weights + exact people; two-stage)
   gives no MRR gain on Primary school or Office, and +0.06 (High school) or +0.025 (Email-Eu). The
   remaining loss to the exact posterior is spread over both axes, which is consistent with section 13.1.
+
+## 16. Physics-informed correction to mean field, rule fixed before running (2026-12-11)
+
+Idea: keep mean field as the physics and learn only its error. For each feasible candidate s,
+score(s) = MF log-posterior(s) + f(x_s), where x_s are features computed from MF's own table over the
+40 (start, rate) guesses plus the candidate's position relative to the infected observers, and f is
+a small network whose last layer starts at zero (training starts exactly at MF). f is trained with
+log-loss on outbreaks simulated from the model only; the rate of each training outbreak is drawn
+uniformly from MF's grid, so the rate is never given. Theory to be written only if the pilot passes:
+(A) the optimum of log-loss on the simulations is the exact posterior (proper scoring rule);
+(B) excess log-loss = expected KL to the exact posterior, which bounds TV (Pinsker) and so MRR loss
+(Theorem 1(c)); (C) the model contains MF (f = 0).
+
+Not claimed: guaranteed source sets (dropped in X3, Dawkins et al. comparable); they may appear only
+as Dawkins sets with this score as the test statistic, in a later stage.
+
+Pilot (experiments/pilot_residual.py, localization/residual.py), networks Hospital, Primary school,
+Office, High school, Email-Eu, CollegeMsg:
+- 1,000 training outbreaks per network (rate uniform on the grid; 20% held out for early stopping)
+  and 1,000 test outbreaks at the network's rate (10% observers, as the benchmark). BP (damping 0.8)
+  on the first 200 test outbreaks (cost).
+- Competitors on the same test outbreaks: MF, MP, BP, SME, distance center, and GCNSI, Temporal GCN,
+  Arrival GNN retrained on the SAME 1,000 training outbreaks (15 epochs, as X5).
+- Also the two-axis pilot outbreaks (seed 101; 40 per network, CollegeMsg 18), whose exact-posterior
+  ranks are in outputs/pilot_two_axis.
+Comparisons use the paired difference in reciprocal rank with a 95% t-interval (as X5).
+
+Rule:
+- **R1 (gain where there is room):** better than MF (interval above 0) on CollegeMsg, Email-Eu, High
+  school and Hospital; not significantly worse (interval not entirely below 0) on Office and
+  Primary school.
+- **R2 (competitors):** against each of MP, BP, SME, distance center, GCNSI, Temporal GCN and Arrival
+  GNN: significantly better on at least 5 of 6 networks and never significantly worse.
+- **R3 (gap to exact):** on the two-axis outbreaks, (MRR corrected - MRR MF) / (MRR exact - MRR MF),
+  averaged over the 4 networks with a gap, >= 0.5.
+- **R4 (cost):** median test time per outbreak (MF table + features + network) <= 10x median MF time,
+  on every network.
+- **R5 (nesting check):** held-out log-loss of the corrected score <= MF's on every network.
+- Pass = R1-R5: the correction becomes the method. A failure is reported; the method may change and
+  is then re-tested under this same rule on fresh outbreaks (new seeds); the rule does not change.
