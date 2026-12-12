@@ -769,3 +769,28 @@ Rule:
   claimed only where the lower end of its 95% interval is above 0.10.
 - Pass = C and E: sequential localization becomes the method; theory (stopping-time bound in terms
   of the network) and the end-to-end comparison are fixed in a new section before they run.
+
+### 18.1 Result (run 48982004341): FAILS as written
+
+- **C fails on 4 of 5 networks.** Error of the exact stopping rule (95% interval): Hospital 0.22
+  [0.14, 0.31], Primary school 0.32 [0.23, 0.42], Office 0.27 [0.19, 0.37], High school 0.20
+  [0.13, 0.29]; passes only on Email-Eu, 0.12 [0.04, 0.27].
+- **Why:** most outbreaks never reach 90% in the top 5 before the horizon (forced to act at the
+  last check: 79%, 69%, 56%, 51%, 53%). Their error is the error at the horizon, not the stopping
+  rule's. The data are not informative enough for a top-5 set at alpha = 0.1 within the horizon.
+- **E is uninformative.** It passes on 5/5 (p < 1e-15), but no fixed offset reached error <= 0.10
+  on any network, so the baseline fell back to the last check; the comparison is not the one the
+  rule intended. It is not counted as a success.
+- **Verdict:** sequential localization is not the method. Not rescued by changing K, alpha or the
+  horizon after seeing results.
+
+Diagnostic, reported, not part of any pass (computed from the run files):
+- When the exact rule does stop, its error is within alpha: 11 of 164 stops (6.7%; per network
+  1/21, 5/31, 3/44, 2/49, 0/19). This is the guarantee working as theory says.
+- MF stops wrongly twice as often: 27 of 190 stops (14.2%; Primary school 12/42 = 29%, Office 6/47,
+  High school 6/59, Hospital 2/19, Email-Eu 1/23).
+- At the horizon, MF's top-5 mass exceeds its hit rate on 4/5 networks (Office 0.81 vs 0.69,
+  Primary school 0.70 vs 0.66, High school 0.83 vs 0.76, Email-Eu 0.83 vs 0.82); the exact
+  posterior's mass is at or below its hit rate on 4/5 (Office 0.77 vs 0.73 the exception).
+- Use: direct evidence that MF is overconfident and the exact posterior is calibrated, for the
+  comparison paper (route C). Per check, exact costs 13 s (Hospital) to 713 s (Email-Eu); MF 0.04-1.1 s.
