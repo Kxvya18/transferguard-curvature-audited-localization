@@ -122,3 +122,13 @@ def growing_network(
         active = (born <= t) & (rng.random(len(ties)) < contact_prob)
         windows.append(ties[active])
     return TemporalGraph("Growing PA", n_nodes, windows, _join_times(n_nodes, windows))
+
+
+def load_copenhagen_bt(path: Path, name: str, window_seconds: int, min_rssi: int = -80) -> TemporalGraph:
+    """Read the Copenhagen Networks Study Bluetooth scans (Netzschleuder copenhagen/bt:
+    'source, target, timestamp, rssi'). A scan counts as a contact if its signal is at least
+    `min_rssi` dBm; rows without a partner are dropped, and so are windows without contacts."""
+    raw = zipfile.ZipFile(path).read("edges.csv").decode("utf-8")
+    data = np.loadtxt(io.StringIO(raw), delimiter=",", comments="#", dtype=np.int64).reshape(-1, 4)
+    data = data[(data[:, 1] >= 0) & (data[:, 3] >= min_rssi) & (data[:, 3] < 0)]
+    return _bin_contacts(data[:, :3], name, window_seconds, drop_empty=True)
