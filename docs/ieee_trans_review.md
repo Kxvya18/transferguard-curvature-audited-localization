@@ -835,12 +835,11 @@ No setting, method or network is dropped after results are seen.
 - **F2 Calibration.** Claim "X is overconfident on N" only if its 90% set coverage CI upper end is
   below 0.90 (or, for top-5, mean mass exceeds hit rate with the paired CI excluding 0). Claim "the
   exact posterior is calibrated" only if its 90% coverage CI contains 0.90 on at least 5 of 6.
-- **F3 Prior artifact in learned methods.** Train each learned method under contact-start, test
-  under any-start and under contact-start. Claim "X exploits the simulator's source prior" only if
-  (a) its MRR under matched contact-start testing exceeds exact's any-start-to-contact-start gain
-  is not the explanation: the claim needs MRR(train contact, test contact) - MRR(train contact,
-  test any) significantly larger than the same difference for the exact posterior (which uses a
-  uniform prior), on at least 4 of 6 networks.
+- **F3 Prior artifact in learned methods.** Train each learned method under contact-start and
+  test it under contact-start (matched) and under any-start (shifted). Its drop = MRR(matched) -
+  MRR(shifted). The exact posterior's drop is computed the same way (uniform prior; any drop is due
+  to the outbreaks, not to learning). Claim "X exploits the simulator's source prior" only if X's
+  drop exceeds exact's drop, paired CI excluding 0, on at least 4 of 6 networks.
 - **F4 Where the error comes from.** Exact told the true start time and rate vs exact with them
   unknown vs MF (two-axis, section 15). Claim "unknown timing costs more than approximation" only
   if the timing gap exceeds the approximation gap with the paired CI excluding 0 on at least 4/6.
