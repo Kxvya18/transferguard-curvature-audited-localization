@@ -795,65 +795,126 @@ Diagnostic, reported, not part of any pass (computed from the run files):
 - Use: direct evidence that MF is overconfident and the exact posterior is calibrated, for the
   comparison paper (route C). Per check, exact costs 13 s (Hospital) to 713 s (Email-Eu); MF 0.04-1.1 s.
 
-## 19. Route C: comparison paper against the exact posterior, plan and rules fixed before running (2026-12-12)
+## 19. Route C: comparison paper against the exact posterior, plan and rules fixed before running (2026-12-12, rewritten the same day before any run)
 
 Working title: "How far are source localizers from the Bayes posterior? Sparse timed observers on
 temporal contact networks." Type: comparison/benchmark paper. Targets: Physical Review E, Journal
-of Complex Networks, Applied Network Science (not IEEE Transactions). Nearest prior work and how
-this differs: Brack, Sterchi, Hilfiker, Bernstein, arXiv:2611.23175 (full SIR snapshot at a known
-time, known duration, methods ranked against each other). Here: sparse observers with infection
-times, start and rate unknown, every method measured against a validated exact posterior.
+of Complex Networks, Applied Network Science (not IEEE Transactions). Nearest prior work: Brack,
+Sterchi, Hilfiker, Bernstein, arXiv:2611.23175 (full SIR snapshot at a known time, known duration,
+methods ranked against each other). Here: sparse observers with infection times, start and rate
+unknown, every method measured against a validated exact posterior, and a bridge experiment in
+their observation model.
 
-Principle: a comparison paper claims findings, not wins. Each finding below is written into the
-paper only if its test holds; otherwise the paper reports the measured result without the claim.
-No setting, method or network is dropped after results are seen.
+Principle: a comparison paper claims findings, not wins. Each finding is written into the paper
+only if its test below holds; otherwise the measured result is reported without the claim. No
+setting, method or network is dropped after results are seen. Within each finding, p-values over
+methods x networks are Holm-corrected at 5% (intervals reported are then the matching
+Bonferroni-adjusted intervals).
 
 ### 19.1 Fixed design
-- Networks (6): Hospital, Primary school, Office, High school, Email-Eu, CollegeMsg (benchmark
-  windows and horizons as in DATASETS).
-- Outbreaks: 200 per network and source prior (CollegeMsg: 100, cost), SI, rate uniform on
-  {0.1, 0.3, 0.5, 0.7, 0.9}, 10% observers, seeds fixed in the script before running.
-- Two source priors: "contact-start" (the simulator's default: source has a contact in the start
-  window) and "any-start" (anyone present). Main results use any-start; contact-start is the
-  artifact experiment.
-- Reference: exact posterior by the particle filter (validated, section 17.1 U: 0 failures in 300
-  tiny instances), 300 particles, same 8 x 5 start/rate grid, uniform prior. Its own Monte Carlo
-  error is reported (2 independent runs on 20 outbreaks per network; rank agreement).
-- Methods (12): MF, DMP, BP (sib), SME, simulation posterior, distance center, Jordan center, LPSI,
-  GCNSI, Temporal GCN, Arrival GNN, annfore (Biazzo 2022), plus the Backtracking Network (Ru et al.
-  AAAI 2023) adapted to observer times, if its public code can be adapted without changing its
-  architecture; if not, this is stated as a limitation. Learned methods: 1,000 training outbreaks per
-  network under the same prior and rate distribution as the test set (main), early stopping on 20%.
-- Metrics: MRR, top-5 hit, log-loss (proper; methods with no probabilities get a softmax of their
-  score with temperature fitted on the training outbreaks), 90% credible-set size and coverage,
-  reliability of top-5 mass, and seconds per outbreak.
-- Statistics: paired differences over outbreaks, 95% t-intervals; coverage by Clopper-Pearson.
+- **Networks (8).** Hospital, Primary school, Office, High school (SocioPatterns, Netzschleuder),
+  Email-Eu, CollegeMsg (SNAP), plus two added open networks: HT2009 conference (Netzschleuder
+  sp_hypertext, 113 people, 15-minute windows) and Copenhagen Networks Study Bluetooth
+  (Netzschleuder copenhagen/bt, 692 people, 1-hour windows, a contact = a scan with RSSI >= -80 dBm,
+  rows without a partner dropped). For the two added networks the horizon is set by a rule, before
+  any localizer runs: the smallest horizon in {4, 6, 8, ..., 48} windows at which the median share
+  of people infected at rate 0.5 (any-start) lies in [0.3, 0.5]; if none, the one closest to 0.4.
+  Lookback = 2 x horizon, as for the others.
+- **Outbreaks.** SI; source anyone present at the start window (any-start); start window uniform;
+  **rate drawn continuously, uniform on [0.1, 0.9]** (so it is almost never a grid value); 10%
+  observers; at least 3 infected observers. Seeds fixed in the scripts. Outbreak count per network
+  set by the power rule (19.3).
+- **Reference.** Exact posterior by the particle filter (validated: section 17.1, 0 failures in 300
+  tiny instances). Default grid: 8 start times x 5 rates (0.1-0.9), uniform prior, 300 particles.
+  Its grid and Monte Carlo error are tested in stage 0 (19.3), with fixed consequences.
+- **Methods (13).** MF, MP (DMP), BP (sib), SME, simulation posterior, distance center, Jordan
+  center, LPSI, GCNSI, Temporal GCN, Arrival GNN, annfore (Biazzo et al. 2022; told start and rate,
+  compared against exact told, because its grid sum is too costly), and the Backtracking Network
+  (Ru et al., AAAI 2023), ported from public code (the Brack et al. Zenodo release) with its
+  architecture unchanged and observer times as input features. If it cannot be ported without
+  architecture changes, the paper says so and reports only what could be run.
+- **Learned methods.** 1,000 training outbreaks per network from the same outbreak distribution as
+  the test set; the tuning protocol (19.2) picks their settings.
+- **Metrics.** MRR, top-1 and top-5 hit, log-loss (proper scoring rule; methods without
+  probabilities get a softmax of their score with temperature fitted on the validation outbreaks),
+  90% credible-set size and coverage, reliability of top-5 mass vs hit rate, seconds per outbreak.
+- **Statistics.** Paired differences in reciprocal rank over outbreaks with t-intervals; coverage
+  by Clopper-Pearson.
 
-### 19.2 Findings and their tests
-- **F1 Gap to the ceiling.** For every method and network: MRR and log-loss gap to exact, with CI.
-  Claim "method X is near-optimal on network N" only if its MRR gap CI lies within [-0.02, 0.02].
-- **F2 Calibration.** Claim "X is overconfident on N" only if its 90% set coverage CI upper end is
-  below 0.90 (or, for top-5, mean mass exceeds hit rate with the paired CI excluding 0). Claim "the
-  exact posterior is calibrated" only if its 90% coverage CI contains 0.90 on at least 5 of 6.
-- **F3 Prior artifact in learned methods.** Train each learned method under contact-start and
-  test it under contact-start (matched) and under any-start (shifted). Its drop = MRR(matched) -
-  MRR(shifted). The exact posterior's drop is computed the same way (uniform prior; any drop is due
-  to the outbreaks, not to learning). Claim "X exploits the simulator's source prior" only if X's
-  drop exceeds exact's drop, paired CI excluding 0, on at least 4 of 6 networks.
-- **F4 Where the error comes from.** Exact told the true start time and rate vs exact with them
-  unknown vs MF (two-axis, section 15). Claim "unknown timing costs more than approximation" only
-  if the timing gap exceeds the approximation gap with the paired CI excluding 0 on at least 4/6.
-- **F5 Robustness.** Observer fraction 5% / 10% / 20%; SIR with recovery (mean 5 windows; exact
-  filter extended to SIR only if it passes the same tiny unbiasedness check, else SIR is reported
-  without the reference); report delay of 0-2 windows with the model assuming none. Each is
-  reported as a gap-to-ceiling table; claims as in F1/F2.
-- **F6 Sequential use** (from section 18.1): when the exact rule stops, its error is within alpha;
-  MF's stopping error is reported beside it. Re-run on the 200 any-start outbreaks; claim only if
-  exact's error-when-stopped CI upper end is <= 0.15 and MF's lower end is above exact's estimate.
+### 19.2 Equal tuning protocol
+Every method with settings gets the same budget: at most 6 configurations, fixed below, chosen by
+MRR on 100 validation outbreaks per network (seeds separate from test; BP on 50 for cost); ties go
+to the first listed. Methods with nothing to tune use the fixed grid above.
+- BP damping {0.5, 0.7, 0.8, 0.9}.
+- SME width {0.15, 0.25, 0.5} x simulations {100, 300}.
+- Simulation posterior candidates {50, 100} x simulations {100, 300}.
+- LPSI alpha {0.3, 0.5, 0.7, 0.9}.
+- GCNSI, Temporal GCN, Arrival GNN, Backtracking Network: learning rate {1e-3, 5e-3} x epochs {15, 30}.
+- annfore: beta steps {200, 500} x samples {1000, 5000}, as allowed by its time per outbreak.
+- MF, MP, exact, distance center, Jordan center: no settings beyond the fixed grid.
 
-### 19.3 Order and budget (GitHub Actions, CPU)
-1. Stage 1 (main table, F1, F2, F4): exact + 12 methods, any-start. Estimated 300-500 CPU-hours,
-   run as matrix shards of 4 processes.
-2. Stage 2 (F3): learned methods retrained under contact-start, plus exact on contact-start.
-3. Stage 3 (F5, F6) sweeps on the four SocioPatterns networks plus Email-Eu.
-4. Writing only after all stages finish; numbers in the paper come from the summary files only.
+### 19.3 Stage 0 (runs first; its results fix stage 1 by rules written now)
+On 20 outbreaks per network (seed 701):
+- **Monte Carlo rule.** Two independent exact runs (A, B). Pass: |MRR(A) - MRR(B)| <= 0.01 and the
+  same top-1 person in >= 19 of 20 outbreaks, on every network. On a network that fails, stage 1
+  uses 1,000 particles there, and the check is repeated; if it still fails, that network is
+  reported without a ceiling.
+- **Grid rule.** Exact on the default grid vs exact on a fine grid (every start window x rates
+  0.1, 0.2, ..., 0.9). Pass: |MRR(default) - MRR(fine)| <= 0.02 on every network. On a network that
+  fails, stage 1 uses the fine grid there for exact and for MF, MP, BP. Mean total-variation
+  distance between the two posteriors is reported.
+- **Power rule.** sd = the larger of (stage-0 sd of 1/rank(exact) - 1/rank(MF)) and the earlier pilot's
+  sd on that network (outputs/pilot_two_axis: 0.17-0.31). Test outbreaks per network
+  n = max(200, ceil((1.96 sd / 0.03)^2)), capped at 500 for cost. Where the cap binds, the
+  near-optimal band in F1 becomes the half-width actually achieved, stated per network.
+- Tuning (19.2) also runs in stage 0.
+
+### 19.4 Findings and their tests (stage 1 unless stated)
+- **F1 Gap to the ceiling.** For every method and network: MRR, top-5 and log-loss gap to exact,
+  with intervals. "X is near-optimal on N" only if the MRR-gap interval lies inside [-0.03, 0.03]
+  (or the band set by the power rule).
+- **F2 Calibration.** "X is overconfident on N" only if its 90% set coverage interval lies below
+  0.90, or its mean top-5 mass exceeds its top-5 hit rate with the paired interval excluding 0.
+  "The exact posterior is calibrated" only if its 90% coverage interval contains 0.90 on at least
+  7 of 8 networks.
+- **F3 Prior artifact in learned methods (stage 2).** Each learned method is also trained under
+  contact-start (the simulator default: the source has a contact at the start) and tested under
+  contact-start (matched) and any-start (shifted). Drop = MRR(matched) - MRR(shifted). Exact's
+  drop is computed the same way (uniform prior). "X exploits the simulator's source prior" only if
+  X's drop exceeds exact's, interval excluding 0, on at least 5 of 8 networks.
+- **F4 Where the error comes from.** Exact told the true start and rate vs exact with them unknown
+  vs MF. "Unknown timing costs more than approximation" only if the timing gap exceeds the
+  approximation gap, interval excluding 0, on at least 5 of 8.
+- **F5 Bridge to Brack et al. (stage 2).** Their observation model on the same networks: full
+  snapshot of states at a known time, known start. Same methods where they apply, exact as
+  reference. Reported: the method ranking in each observation model. "The ranking changes between
+  observation models" only if some pair of methods has paired MRR intervals of opposite sign in the
+  two models on at least 4 of 8 networks; otherwise "the ranking carries over".
+- **F6 Robustness (stage 3).** On the six smaller networks: observer fraction 5% and 20%; SIR with
+  recovery (mean 5 windows), with the exact filter extended to SIR only if it passes the same tiny
+  unbiasedness check (else SIR is reported without a ceiling); report delays of 0-2 windows that
+  the models ignore; heterogeneous transmission (each person's rate x a lognormal factor,
+  sigma 0.5) that the models ignore. Each as a gap-to-ceiling table; claims as in F1/F2.
+- **F7 Sequential use (stage 3).** From section 18.1, on the stage-1 outbreaks: "exact stopping is
+  reliable" only if its error-when-stopped interval upper end <= 0.15; "MF stops wrongly more
+  often" only if the paired difference interval excludes 0.
+
+### 19.5 Scope, real data, theory, reproducibility
+- **Scope.** The exact reference is affordable up to about 2,000 people. One larger open network
+  (SNAP wiki-talk-temporal, restricted to its largest 20,000 people by activity) runs only MF, MP,
+  distance center, SME and the GNNs, labelled clearly as having no ceiling.
+- **Real-data proxy.** The real-cascade experiment (experiments/real_cascades.py) is reported as a
+  proxy with its limits stated: no open outbreak has a known source, timed observers and a known
+  network.
+- **Theory section.** Only standard, checkable statements, each proved in an appendix: (1) the exact
+  posterior minimizes expected log-loss and maximizes expected top-k hit among all localizers using
+  the same data and prior; (2) the KL-Pinsker bound from Theorem 1(c) linking posterior error to
+  MRR loss; (3) stopping when the posterior top-k mass reaches 1 - alpha gives error <= alpha at
+  stopping. Each is checked against the code, and each number against files, before it is shown.
+- **Reproducibility.** Code and data-download scripts released with a Zenodo DOI; one command
+  rebuilds every table and figure from the summary files.
+
+### 19.6 Order and budget (GitHub Actions, CPU)
+Stage 0 (Monte Carlo, grid, power, tuning, horizons of the added networks) -> stage 1 (F1, F2, F4)
+-> stage 2 (F3, F5) -> stage 3 (F6, F7, scope network). Estimated 800-1,000 CPU-hours in total.
+Writing starts only after stage 3; every number in the paper comes from a summary file.
