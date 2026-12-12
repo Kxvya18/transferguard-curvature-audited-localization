@@ -1,0 +1,241 @@
+# Contact-start artifact check (docs/ieee_trans_review.md section 16.2). Runs when this file changes.
+name: residual-check
+on:
+  workflow_dispatch:
+  push:
+    branches: [revision/ojcs-reviews]
+    paths: [.github/workflows/residual_check.yml]
+permissions:
+  contents: write
+  actions: read
+jobs:
+  contact:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: contact-hospital, cmd: "python -W ignore -m experiments.pilot_residual contact 'Hospital'"}
+          - {name: contact-primary_school, cmd: "python -W ignore -m experiments.pilot_residual contact 'Primary school'"}
+          - {name: contact-office, cmd: "python -W ignore -m experiments.pilot_residual contact 'Office'"}
+          - {name: contact-high_school, cmd: "python -W ignore -m experiments.pilot_residual contact 'High school'"}
+          - {name: contact-email-eu, cmd: "python -W ignore -m experiments.pilot_residual contact 'Email-Eu'"}
+          - {name: contact-collegemsg, cmd: "python -W ignore -m experiments.pilot_residual contact 'CollegeMsg'"}
+    env:
+      OMP_NUM_THREADS: "1"
+      OPENBLAS_NUM_THREADS: "1"
+      MKL_NUM_THREADS: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: |
+          pip install numpy scipy networkx
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install "git+https://github.com/sibyl-team/sib.git@5b762da"
+      - name: Data
+        run: |
+          mkdir -p data/raw/temporal data/raw/sociopatterns
+          for f in CollegeMsg.txt.gz email-Eu-core-temporal.txt.gz; do curl -sSfL "https://snap.stanford.edu/data/$f" -o "data/raw/temporal/$f"; done
+          for n in sp_hospital sp_office sp_primary_school; do curl -sSfL "https://networks.skewed.de/net/$n/files/$n.csv.zip" -o "data/raw/sociopatterns/$n.csv.zip"; done
+          curl -sSfL "https://networks.skewed.de/net/sp_high_school_new/files/2012.csv.zip" -o data/raw/sociopatterns/sp_high_school_2012.csv.zip
+      - run: |
+          set -o pipefail
+          ${{ matrix.cmd }} 2>&1 | tee run.log
+          if grep -q "Traceback" run.log; then echo "a process crashed"; exit 1; fi
+          n=$( (find outputs/pilot_residual/contact -type f 2>/dev/null || true) | wc -l); echo "result files: $n"; test "$n" -gt 0
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.name }}
+          path: |
+            outputs/pilot_residual/contact/*
+            run.log
+  anyfeatures:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: any-feat-hospital-0, cmd: "{ for i in 0 1 2 3; do SHARD=$i/8 python -W ignore -m experiments.pilot_residual features 'Hospital' & done; wait; }"}
+          - {name: any-feat-hospital-1, cmd: "{ for i in 4 5 6 7; do SHARD=$i/8 python -W ignore -m experiments.pilot_residual features 'Hospital' & done; wait; }"}
+          - {name: any-feat-primary_school-0, cmd: "{ for i in 0 1 2 3; do SHARD=$i/8 python -W ignore -m experiments.pilot_residual features 'Primary school' & done; wait; }"}
+          - {name: any-feat-primary_school-1, cmd: "{ for i in 4 5 6 7; do SHARD=$i/8 python -W ignore -m experiments.pilot_residual features 'Primary school' & done; wait; }"}
+          - {name: any-feat-office-0, cmd: "{ for i in 0 1 2 3; do SHARD=$i/8 python -W ignore -m experiments.pilot_residual features 'Office' & done; wait; }"}
+          - {name: any-feat-office-1, cmd: "{ for i in 4 5 6 7; do SHARD=$i/8 python -W ignore -m experiments.pilot_residual features 'Office' & done; wait; }"}
+          - {name: any-feat-high_school-0, cmd: "{ for i in 0 1 2 3; do SHARD=$i/8 python -W ignore -m experiments.pilot_residual features 'High school' & done; wait; }"}
+          - {name: any-feat-high_school-1, cmd: "{ for i in 4 5 6 7; do SHARD=$i/8 python -W ignore -m experiments.pilot_residual features 'High school' & done; wait; }"}
+          - {name: any-feat-email-eu-0, cmd: "{ for i in 0 1 2 3; do SHARD=$i/20 python -W ignore -m experiments.pilot_residual features 'Email-Eu' & done; wait; }"}
+          - {name: any-feat-email-eu-1, cmd: "{ for i in 4 5 6 7; do SHARD=$i/20 python -W ignore -m experiments.pilot_residual features 'Email-Eu' & done; wait; }"}
+          - {name: any-feat-email-eu-2, cmd: "{ for i in 8 9 10 11; do SHARD=$i/20 python -W ignore -m experiments.pilot_residual features 'Email-Eu' & done; wait; }"}
+          - {name: any-feat-email-eu-3, cmd: "{ for i in 12 13 14 15; do SHARD=$i/20 python -W ignore -m experiments.pilot_residual features 'Email-Eu' & done; wait; }"}
+          - {name: any-feat-email-eu-4, cmd: "{ for i in 16 17 18 19; do SHARD=$i/20 python -W ignore -m experiments.pilot_residual features 'Email-Eu' & done; wait; }"}
+          - {name: any-feat-collegemsg-0, cmd: "{ for i in 0 1 2 3; do SHARD=$i/20 python -W ignore -m experiments.pilot_residual features 'CollegeMsg' & done; wait; }"}
+          - {name: any-feat-collegemsg-1, cmd: "{ for i in 4 5 6 7; do SHARD=$i/20 python -W ignore -m experiments.pilot_residual features 'CollegeMsg' & done; wait; }"}
+          - {name: any-feat-collegemsg-2, cmd: "{ for i in 8 9 10 11; do SHARD=$i/20 python -W ignore -m experiments.pilot_residual features 'CollegeMsg' & done; wait; }"}
+          - {name: any-feat-collegemsg-3, cmd: "{ for i in 12 13 14 15; do SHARD=$i/20 python -W ignore -m experiments.pilot_residual features 'CollegeMsg' & done; wait; }"}
+          - {name: any-feat-collegemsg-4, cmd: "{ for i in 16 17 18 19; do SHARD=$i/20 python -W ignore -m experiments.pilot_residual features 'CollegeMsg' & done; wait; }"}
+    env:
+      OMP_NUM_THREADS: "1"
+      OPENBLAS_NUM_THREADS: "1"
+      MKL_NUM_THREADS: "1"
+      ANY_START: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: |
+          pip install numpy scipy networkx
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install "git+https://github.com/sibyl-team/sib.git@5b762da"
+      - name: Data
+        run: |
+          mkdir -p data/raw/temporal data/raw/sociopatterns
+          for f in CollegeMsg.txt.gz email-Eu-core-temporal.txt.gz; do curl -sSfL "https://snap.stanford.edu/data/$f" -o "data/raw/temporal/$f"; done
+          for n in sp_hospital sp_office sp_primary_school; do curl -sSfL "https://networks.skewed.de/net/$n/files/$n.csv.zip" -o "data/raw/sociopatterns/$n.csv.zip"; done
+          curl -sSfL "https://networks.skewed.de/net/sp_high_school_new/files/2012.csv.zip" -o data/raw/sociopatterns/sp_high_school_2012.csv.zip
+      - run: |
+          set -o pipefail
+          ${{ matrix.cmd }} 2>&1 | tee run.log
+          if grep -q "Traceback" run.log; then echo "a process crashed"; exit 1; fi
+          n=$( (find outputs/pilot_residual_anystart/features -type f 2>/dev/null || true) | wc -l); echo "result files: $n"; test "$n" -gt 0
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.name }}
+          path: |
+            outputs/pilot_residual_anystart/features/*
+            run.log
+  anygnn:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: any-gnn-hospital-gcnsi, cmd: "python -W ignore -m experiments.pilot_residual gnn 'Hospital' 'GCNSI'"}
+          - {name: any-gnn-hospital-tgcn, cmd: "python -W ignore -m experiments.pilot_residual gnn 'Hospital' 'Temporal GCN'"}
+          - {name: any-gnn-hospital-arrival, cmd: "python -W ignore -m experiments.pilot_residual gnn 'Hospital' 'Arrival GNN'"}
+          - {name: any-gnn-primary_school-gcnsi, cmd: "python -W ignore -m experiments.pilot_residual gnn 'Primary school' 'GCNSI'"}
+          - {name: any-gnn-primary_school-tgcn, cmd: "python -W ignore -m experiments.pilot_residual gnn 'Primary school' 'Temporal GCN'"}
+          - {name: any-gnn-primary_school-arrival, cmd: "python -W ignore -m experiments.pilot_residual gnn 'Primary school' 'Arrival GNN'"}
+          - {name: any-gnn-office-gcnsi, cmd: "python -W ignore -m experiments.pilot_residual gnn 'Office' 'GCNSI'"}
+          - {name: any-gnn-office-tgcn, cmd: "python -W ignore -m experiments.pilot_residual gnn 'Office' 'Temporal GCN'"}
+          - {name: any-gnn-office-arrival, cmd: "python -W ignore -m experiments.pilot_residual gnn 'Office' 'Arrival GNN'"}
+          - {name: any-gnn-high_school-gcnsi, cmd: "python -W ignore -m experiments.pilot_residual gnn 'High school' 'GCNSI'"}
+          - {name: any-gnn-high_school-tgcn, cmd: "python -W ignore -m experiments.pilot_residual gnn 'High school' 'Temporal GCN'"}
+          - {name: any-gnn-high_school-arrival, cmd: "python -W ignore -m experiments.pilot_residual gnn 'High school' 'Arrival GNN'"}
+          - {name: any-gnn-email-eu-gcnsi, cmd: "python -W ignore -m experiments.pilot_residual gnn 'Email-Eu' 'GCNSI'"}
+          - {name: any-gnn-email-eu-tgcn, cmd: "python -W ignore -m experiments.pilot_residual gnn 'Email-Eu' 'Temporal GCN'"}
+          - {name: any-gnn-email-eu-arrival, cmd: "python -W ignore -m experiments.pilot_residual gnn 'Email-Eu' 'Arrival GNN'"}
+          - {name: any-gnn-collegemsg-gcnsi, cmd: "python -W ignore -m experiments.pilot_residual gnn 'CollegeMsg' 'GCNSI'"}
+          - {name: any-gnn-collegemsg-tgcn, cmd: "python -W ignore -m experiments.pilot_residual gnn 'CollegeMsg' 'Temporal GCN'"}
+          - {name: any-gnn-collegemsg-arrival, cmd: "python -W ignore -m experiments.pilot_residual gnn 'CollegeMsg' 'Arrival GNN'"}
+    env:
+      OMP_NUM_THREADS: "1"
+      OPENBLAS_NUM_THREADS: "1"
+      MKL_NUM_THREADS: "1"
+      ANY_START: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: |
+          pip install numpy scipy networkx
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install "git+https://github.com/sibyl-team/sib.git@5b762da"
+      - name: Data
+        run: |
+          mkdir -p data/raw/temporal data/raw/sociopatterns
+          for f in CollegeMsg.txt.gz email-Eu-core-temporal.txt.gz; do curl -sSfL "https://snap.stanford.edu/data/$f" -o "data/raw/temporal/$f"; done
+          for n in sp_hospital sp_office sp_primary_school; do curl -sSfL "https://networks.skewed.de/net/$n/files/$n.csv.zip" -o "data/raw/sociopatterns/$n.csv.zip"; done
+          curl -sSfL "https://networks.skewed.de/net/sp_high_school_new/files/2012.csv.zip" -o data/raw/sociopatterns/sp_high_school_2012.csv.zip
+      - run: |
+          set -o pipefail
+          ${{ matrix.cmd }} 2>&1 | tee run.log
+          if grep -q "Traceback" run.log; then echo "a process crashed"; exit 1; fi
+          n=$( (find outputs/pilot_residual_anystart/gnn -type f 2>/dev/null || true) | wc -l); echo "result files: $n"; test "$n" -gt 0
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.name }}
+          path: |
+            outputs/pilot_residual_anystart/gnn/*
+            run.log
+  summary-original:
+    needs: [contact]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: |
+          pip install numpy scipy networkx
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 48832577177
+          github-token: ${{ github.token }}
+          pattern: feat-*
+          path: outputs/pilot_residual/dl
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 48832577177
+          github-token: ${{ github.token }}
+          pattern: gnn-*
+          path: outputs/pilot_residual/dl
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: contact-*
+          path: outputs/pilot_residual/dl
+      - run: |
+          set -o pipefail
+          python -W ignore -m experiments.pilot_residual summary 2>&1 | tee outputs/pilot_residual/summary.txt
+      - name: Push results to the branch
+        if: always()
+        run: |
+          mkdir -p outputs/pilot_residual/gnn
+          find outputs/pilot_residual/dl -name '*.jsonl' -exec cp {} outputs/pilot_residual/gnn/ \;
+          git config user.name "github-actions[bot]"
+          git config user.email "41898299+github-actions[bot]@users.noreply.github.com"
+          git add -f outputs/pilot_residual/*.json outputs/pilot_residual/*.jsonl outputs/pilot_residual/*.txt outputs/pilot_residual/gnn || true
+          git commit -m "summary-original results (run ${{ github.run_id }})" || exit 0
+          for i in 1 2 3 4 5; do git pull --rebase -q origin revision/ojcs-reviews && git push -q origin HEAD:revision/ojcs-reviews && break; sleep 7; done
+  summary-anystart:
+    needs: [anyfeatures, anygnn]
+    if: always()
+    runs-on: ubuntu-latest
+    env:
+      ANY_START: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: |
+          pip install numpy scipy networkx
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: any-*
+          path: outputs/pilot_residual_anystart/dl
+      - run: |
+          set -o pipefail
+          python -W ignore -m experiments.pilot_residual summary 2>&1 | tee outputs/pilot_residual_anystart/summary.txt
+      - name: Push results to the branch
+        if: always()
+        run: |
+          mkdir -p outputs/pilot_residual_anystart/gnn
+          find outputs/pilot_residual_anystart/dl -name '*.jsonl' -exec cp {} outputs/pilot_residual_anystart/gnn/ \;
+          git config user.name "github-actions[bot]"
+          git config user.email "41898299+github-actions[bot]@users.noreply.github.com"
+          git add -f outputs/pilot_residual_anystart/*.json outputs/pilot_residual_anystart/*.jsonl outputs/pilot_residual_anystart/*.txt outputs/pilot_residual_anystart/gnn || true
+          git commit -m "summary-anystart results (run ${{ github.run_id }})" || exit 0
+          for i in 1 2 3 4 5; do git pull --rebase -q origin revision/ojcs-reviews && git push -q origin HEAD:revision/ojcs-reviews && break; sleep 7; done
