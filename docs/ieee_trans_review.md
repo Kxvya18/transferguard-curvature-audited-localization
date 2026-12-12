@@ -829,7 +829,10 @@ Bonferroni-adjusted intervals).
   Its grid and Monte Carlo error are tested in stage 0 (19.3), with fixed consequences.
 - **Methods (13).** MF, MP (DMP), BP (sib), SME, simulation posterior, distance center, Jordan
   center, LPSI, GCNSI, Temporal GCN, Arrival GNN, annfore (Biazzo et al. 2022; told start and rate,
-  compared against exact told, because its grid sum is too costly), and the Backtracking Network
+  compared against exact told, because its grid sum is too costly; it takes 1,500-13,000 s per
+  outbreak on the 75-person Hospital network, so it runs only on the three smallest networks,
+  Hospital, Office and HT2009, at the setting validated earlier, 3,000 beta steps x 1,000
+  samples), and the Backtracking Network
   (Ru et al., AAAI 2023), ported from public code (the Brack et al. Zenodo release) with its
   architecture unchanged and observer times as input features. If it cannot be ported without
   architecture changes, the paper says so and reports only what could be run.
@@ -850,7 +853,7 @@ to the first listed. Methods with nothing to tune use the fixed grid above.
 - Simulation posterior candidates {50, 100} x simulations {100, 300}.
 - LPSI alpha {0.3, 0.5, 0.7, 0.9}.
 - GCNSI, Temporal GCN, Arrival GNN, Backtracking Network: learning rate {1e-3, 5e-3} x epochs {15, 30}.
-- annfore: beta steps {200, 500} x samples {1000, 5000}, as allowed by its time per outbreak.
+- annfore: not tuned (cost); the setting validated earlier (outputs/ann_comparison) is used.
 - MF, MP, exact, distance center, Jordan center: no settings beyond the fixed grid.
 
 ### 19.3 Stage 0 (runs first; its results fix stage 1 by rules written now)
