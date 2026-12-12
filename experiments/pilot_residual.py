@@ -7,6 +7,9 @@ test outbreaks at the network's rate, as in the benchmark. Plus the two-axis pil
   SHARD=k/K python -m experiments.pilot_residual features <network>   MF features + baseline ranks
   python -m experiments.pilot_residual gnn <network> <model>           learned baselines, same training outbreaks
   python -m experiments.pilot_residual summary                         train the correction, test, apply the rule
+  python -m experiments.pilot_residual contact <network>               MF + contact-start prior on the test outbreaks (16.2b)
+With ANY_START=1 the source is anyone present at the start window (section 16.2a); results go to
+outputs/pilot_residual_anystart.
 """
 from __future__ import annotations
 
@@ -27,10 +30,12 @@ from localization.spread import simulate_outbreak
 PROBS = (0.1, 0.3, 0.5, 0.7, 0.9)
 N_TRAIN, N_TEST, N_BP = 1000, 1000, 200
 SEED = {"train": 501, "test": 502}
-OUT = PROJECT_ROOT / "outputs" / "pilot_residual"
+ANY_START = os.environ.get("ANY_START") == "1"
+OUT = PROJECT_ROOT / "outputs" / ("pilot_residual_anystart" if ANY_START else "pilot_residual")
 NETWORKS = ("Hospital", "Primary school", "Office", "High school", "Email-Eu", "CollegeMsg")
 GAP = ("CollegeMsg", "Email-Eu", "High school", "Hospital")
 COMPETITORS = ("MP", "BP", "SME", "Distance center", "GCNSI", "Temporal GCN", "Arrival GNN")
+EXTRA = ("MF contact-start",)  # reported, not part of R2 (section 16.2b)
 
 
 def tag(name):
@@ -43,7 +48,7 @@ def draw(graph, name, split, i):
     for attempt in range(100):
         rng = np.random.default_rng([SEED[split], i, attempt])
         rate = p if split == "test" else float(rng.choice(PROBS))
-        ob = simulate_outbreak(graph, rng, rate, horizon, 0.1)
+        ob = simulate_outbreak(graph, rng, rate, horizon, 0.1, any_start=ANY_START)
         if ob is not None:
             return ob, rate
     raise RuntimeError(f"no outbreak: {name} {split} {i}")
@@ -53,7 +58,7 @@ def pilot_outbreaks(graph, name, count=40):
     """The two-axis pilot's outbreaks, drawn exactly as experiments/pilot_two_axis.py draws them."""
     _, p, horizon, _ = DATASETS[name]
     rng = np.random.default_rng(101)
-    done = 0
+    done = 0 if not ANY_START else count  # no exact reference in the any-start setting
     while done < count:
         ob = simulate_outbreak(graph, rng, p, horizon, 0.1)
         if ob is None:
@@ -118,6 +123,21 @@ def run_gnn(name, model_name):
             h.write(json.dumps({"index": i, "rank": rank_of_source(predict(model_name, model, ctx), ob.source)}) + "\n")
 
 
+def run_contact(name):
+    from localization.mean_field import contact_start_scores
+
+    loader, p, horizon, lookback = DATASETS[name]
+    graph = loader(101)
+    folder = OUT / "contact"
+    folder.mkdir(parents=True, exist_ok=True)
+    with (folder / f"{tag(name)}_MF_contact-start.jsonl").open("w") as h:
+        for i in range(N_TEST):
+            ob, _ = draw(graph, name, "test", i)
+            ctx = est.build_context(graph, ob, lookback)
+            h.write(json.dumps({"index": i, "rank": rank_of_source(contact_start_scores(ctx, prob_grid=PROBS), ob.source)}) + "\n")
+            h.flush()
+
+
 def load_records():
     out = {}
     for path in sorted(glob.glob(str(OUT / "**" / "*.pkl"), recursive=True)):
@@ -155,7 +175,7 @@ def summary():
             continue
         model, mean, std, fit = train(tr)
         gnn = {}
-        for m in ("GCNSI", "Temporal GCN", "Arrival GNN"):
+        for m in ("GCNSI", "Temporal GCN", "Arrival GNN", *EXTRA):
             path = next(iter(glob.glob(str(OUT / "**" / f"{tag(name)}_{tag(m)}.jsonl"), recursive=True)), None)
             if path:
                 gnn[m] = {json.loads(l)["index"]: json.loads(l)["rank"] for l in open(path)}
@@ -180,9 +200,9 @@ def summary():
             both = [x for x in ranks if other in x]
             return paired([1 / x["Corrected"] for x in both], [1 / x[other] for x in both]) if len(both) > 1 else None
 
-        mrr = {k: float(np.mean([1 / x[k] for x in ranks if k in x])) for k in ("Corrected", "MF", *COMPETITORS) if any(k in x for x in ranks)}
+        mrr = {k: float(np.mean([1 / x[k] for x in ranks if k in x])) for k in ("Corrected", "MF", *COMPETITORS, *EXTRA) if any(k in x for x in ranks)}
         net = {"fit": fit, "test outbreaks": len(te), "MRR": mrr,
-               "vs": {k: compare(k) for k in ("MF", *COMPETITORS)},
+               "vs": {k: compare(k) for k in ("MF", *COMPETITORS, *EXTRA)},
                "median seconds total / MF": float(np.median([a for a, _ in ratio]) / max(np.median([b for _, b in ratio]), 1e-9))}
 
         # gap to the exact posterior on the two-axis outbreaks
@@ -213,13 +233,14 @@ def summary():
     rule = {
         "R1": all(better(result[n]["vs"]["MF"]) for n in GAP if n in done) and not any(worse(result[n]["vs"]["MF"]) for n in done),
         "R2": {k: {"better on": sum(better(result[n]["vs"][k]) for n in done), "worse on": sum(worse(result[n]["vs"][k]) for n in done)} for k in COMPETITORS},
-        "R3": float(np.mean([result[n]["two-axis outbreaks"]["share of gap closed"] for n in GAP if n in done and result[n].get("two-axis outbreaks")])) if done else None,
+        "R3": None if ANY_START else float(np.mean([result[n]["two-axis outbreaks"]["share of gap closed"] for n in GAP if n in done and result[n].get("two-axis outbreaks")])) if done else None,
         "R4": max(result[n]["median seconds total / MF"] for n in done) if done else None,
         "R5": all(result[n]["fit"]["held-out log-loss corrected"] <= result[n]["fit"]["held-out log-loss MF"] for n in done),
         "networks complete": done,
     }
     rule["R2 pass"] = all(v["better on"] >= 5 and v["worse on"] == 0 for v in rule["R2"].values())
-    rule["pass"] = bool(rule["R1"] and rule["R2 pass"] and (rule["R3"] or 0) >= 0.5 and (rule["R4"] or 99) <= 10 and rule["R5"] and len(done) == 6)
+    needs_r3 = not ANY_START  # section 16.2: no exact reference in the any-start setting
+    rule["pass"] = bool(rule["R1"] and rule["R2 pass"] and (not needs_r3 or (rule["R3"] or 0) >= 0.5) and (rule["R4"] or 99) <= 10 and rule["R5"] and len(done) == 6)
     OUT.mkdir(parents=True, exist_ok=True)
     (OUT / "summary.json").write_text(json.dumps({"rule": rule, "networks": result}, indent=1))
     with (OUT / "test_ranks.jsonl").open("w") as h:
@@ -234,6 +255,8 @@ if __name__ == "__main__":
     mode = sys.argv[1]
     if mode == "features":
         run_features(sys.argv[2])
+    elif mode == "contact":
+        run_contact(sys.argv[2])
     elif mode == "gnn":
         run_gnn(sys.argv[2], sys.argv[3])
     else:
