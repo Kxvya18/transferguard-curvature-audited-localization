@@ -1,0 +1,52 @@
+{
+ "R1": true,
+ "R2": {
+  "MP": {
+   "better on": 5,
+   "worse on": 0
+  },
+  "BP": {
+   "better on": 5,
+   "worse on": 0
+  },
+  "SME": {
+   "better on": 6,
+   "worse on": 0
+  },
+  "Distance center": {
+   "better on": 6,
+   "worse on": 0
+  },
+  "GCNSI": {
+   "better on": 6,
+   "worse on": 0
+  },
+  "Temporal GCN": {
+   "better on": 5,
+   "worse on": 0
+  },
+  "Arrival GNN": {
+   "better on": 6,
+   "worse on": 0
+  }
+ },
+ "R3": 0.908863385617816,
+ "R4": 1.018044362478842,
+ "R5": true,
+ "networks complete": [
+  "Hospital",
+  "Primary school",
+  "Office",
+  "High school",
+  "Email-Eu",
+  "CollegeMsg"
+ ],
+ "R2 pass": true,
+ "pass": true
+}
+Hospital {'Corrected': 0.382, 'MF': 0.321, 'MP': 0.321, 'BP': 0.238, 'SME': 0.181, 'Distance center': 0.129, 'GCNSI': 0.177, 'Temporal GCN': 0.362, 'Arrival GNN': 0.304, 'MF contact-start': 0.423} {'n': 40, 'MRR corrected': 0.42051195374133454, 'MRR MF': 0.3177840329983794, 'MRR exact': 0.3656081206375324, 'share of gap closed': 2.1480372300684105, 'MF rank matches the two-axis run': 40}
+Primary school {'Corrected': 0.362, 'MF': 0.361, 'MP': 0.371, 'BP': 0.218, 'SME': 0.123, 'Distance center': 0.071, 'GCNSI': 0.097, 'Temporal GCN': 0.255, 'Arrival GNN': 0.263, 'MF contact-start': 0.392} {'n': 40, 'MRR corrected': 0.3981953395336547, 'MRR MF': 0.4063281166932483, 'MRR exact': 0.3765085881023034, 'share of gap closed': None, 'MF rank matches the two-axis run': 40}
+Office {'Corrected': 0.48, 'MF': 0.43, 'MP': 0.437, 'BP': 0.392, 'SME': 0.186, 'Distance center': 0.115, 'GCNSI': 0.193, 'Temporal GCN': 0.292, 'Arrival GNN': 0.309, 'MF contact-start': 0.508} {'n': 40, 'MRR corrected': 0.5921185064935065, 'MRR MF': 0.5352893606018606, 'MRR exact': 0.5373336729439323, 'share of gap closed': 27.79866105687915, 'MF rank matches the two-axis run': 40}
+High school {'Corrected': 0.47, 'MF': 0.429, 'MP': 0.44, 'BP': 0.35, 'SME': 0.168, 'Distance center': 0.086, 'GCNSI': 0.153, 'Temporal GCN': 0.266, 'Arrival GNN': 0.285, 'MF contact-start': 0.512} {'n': 40, 'MRR corrected': 0.48116615765125825, 'MRR MF': 0.46290572478991593, 'MRR exact': 0.5230571150361673, 'share of gap closed': 0.3035745771891004, 'MF rank matches the two-axis run': 40}
+Email-Eu {'Corrected': 0.533, 'MF': 0.473, 'MP': 0.472, 'BP': 0.377, 'SME': 0.164, 'Distance center': 0.196, 'GCNSI': 0.25, 'Temporal GCN': 0.365, 'Arrival GNN': 0.378, 'MF contact-start': 0.542} {'n': 40, 'MRR corrected': 0.5422288475413476, 'MRR MF': 0.505858138685714, 'MRR exact': 0.6163511141636142, 'share of gap closed': 0.3291676117719184, 'MF rank matches the two-axis run': 40}
+CollegeMsg {'Corrected': 0.445, 'MF': 0.401, 'MP': 0.408, 'BP': 0.349, 'SME': 0.126, 'Distance center': 0.079, 'GCNSI': 0.144, 'Temporal GCN': 0.24, 'Arrival GNN': 0.271, 'MF contact-start': 0.505} {'n': 18, 'MRR corrected': 0.4984991859991859, 'MRR MF': 0.36015240896780976, 'MRR exact': 0.5220232006962918, 'share of gap closed': 0.8546741234418345, 'MF rank matches the two-axis run': 18}
