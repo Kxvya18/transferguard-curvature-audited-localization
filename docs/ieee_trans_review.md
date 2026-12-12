@@ -680,3 +680,35 @@ suspected. **16.1's gains are not claimed.**
   is never significantly worse than anything, and it is significantly better than MF on 4 of 6
   networks and better than every non-MF competitor on 6 of 6. Per section 16, the method may be
   changed and re-tested under this same rule on fresh seeds.
+
+## 17. Route A: fast exact posterior by a steered particle filter, rule fixed before running (2026-12-12)
+
+Idea: the exact posterior is the best possible answer; only its cost (localization/exact_is.py, hours
+per outbreak on CollegeMsg) stops it being the method. The current filter forces the observers but
+lets everyone else spread as in the model, so most particles drift away from the reports and die.
+The steered filter (localization/steered_is.py) changes only the proposal: each person who could
+be infected in a window is infected with a tilted probability q' = q L / (q L + 1 - q), where L
+says how much that infection raises the chance of reaching the observers still to be infected in
+time, and lowers the chance of reaching those reported healthy. L comes from a backward pass over
+the contacts (computed once per outbreak and rate). Each choice is corrected in the weight by q/q'
+or (1-q)/(1-q'), so the estimate of the likelihood stays unbiased whatever L is (importance sampling;
+controlled/twisted SMC: Guarniero, Johansen & Lee 2017; Heng et al. 2020). Only speed is at stake.
+
+Pilot (experiments/pilot_steered.py):
+- **U (correctness, exact):** 300 tiny temporal graphs where every transmission coin is enumerated.
+  For one drawn report vector per graph, the steered estimator with 1 particle (no resampling, the
+  hardest case) is run 4,000 times; z = (mean - exact likelihood) / standard error. Pass: |z| <= 3.9
+  on every instance (Bonferroni over 300 at 1%). The current filter is checked the same way. Any
+  failure: stop, it is a bug.
+- **S (speed-up):** 6 networks x 20 outbreaks (the two-axis outbreaks, seed 101 order). Cells per
+  outbreak: the true source and MF's top 4 other candidates, each at the grid point nearest the truth
+  and 2 other grid points drawn at random (up to 15 cells). Per cell, 10 independent runs of the
+  current filter (1,000 particles) and of the steered filter (50 particles). Efficiency =
+  1 / (variance of log-likelihood x seconds per run); seconds include the steered filter's backward
+  pass, shared over all feasible candidates x 8 start times at that rate. A method with -inf in some
+  runs and finite values in others has infinite variance; cells where both methods give -inf in all
+  runs are dropped (likelihood 0). Speed-up = efficiency steered / efficiency current.
+  Pass: median speed-up >= 50 on at least 5 of 6 networks.
+- Pass = U and S: the steered filter is the method, and the end-to-end run (full posterior on many
+  outbreaks vs every competitor) is fixed in a new section before it runs. If S fails, the measured
+  speed-up is reported (route C), and the rule does not change.
