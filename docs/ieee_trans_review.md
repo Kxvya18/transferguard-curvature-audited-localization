@@ -661,3 +661,22 @@ Rule: the correction is the method only if R1 and R2 of section 16 pass in (a) (
 apply: no exact reference there; R4 and R5 must pass). (b) is reported: if the correction does not
 beat MF + contact-start prior in the original setting, the original-setting gains are attributed to
 the prior and not claimed.
+
+### 16.3 Artifact check result (run 48939624452): the correction FAILS the rule
+
+(b) Original setting: MF with the contact-start prior beats the correction significantly on 5 of 6
+networks (Hospital -0.042, Primary school -0.030, Office -0.028, High school -0.042, CollegeMsg
+-0.060; Email-Eu -0.009 n.s.). So the gains in 16.1 are mostly the simulator's source prior, as
+suspected. **16.1's gains are not claimed.**
+
+(a) Any-start setting (no prior to learn), 1,000 test outbreaks:
+- vs MF: Hospital +0.032, Office +0.032, Email-Eu +0.061, CollegeMsg +0.031 (all significant);
+  Primary school -0.003 and High school -0.004 (n.s.). **R1 fails** (High school needed a gain).
+- vs MP: better on 3 of 6 (Hospital, Office, Email-Eu), never worse (High school -0.016
+  [-0.033, +0.001], CollegeMsg +0.015 [-0.001, +0.031]). **R2 fails** (needed 5 of 6).
+- Better than BP, SME, distance center, GCNSI, Temporal GCN and Arrival GNN on 6 of 6, never worse.
+- R4 1.01x MF time; R5 passes (held-out log-loss lower on all 6).
+- **Verdict: by the rule, the correction is not the method.** What holds: without the artifact it
+  is never significantly worse than anything, and it is significantly better than MF on 4 of 6
+  networks and better than every non-MF competitor on 6 of 6. Per section 16, the method may be
+  changed and re-tested under this same rule on fresh seeds.
