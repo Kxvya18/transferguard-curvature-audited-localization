@@ -1,0 +1,104 @@
+# Route A pilot (docs/ieee_trans_review.md section 17). Runs when this file changes.
+name: steered-pilot
+on:
+  workflow_dispatch:
+  push:
+    branches: [revision/ojcs-reviews]
+    paths: [.github/workflows/steered_pilot.yml]
+permissions:
+  contents: write
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: tiny, cmd: "python -W ignore -m experiments.pilot_steered tiny 300 17"}
+          - {name: real-hospital-0, cmd: "{ for i in 0 1 2 3; do SHARD=$i/20 python -W ignore -m experiments.pilot_steered real 'Hospital' & done; wait; }"}
+          - {name: real-hospital-1, cmd: "{ for i in 4 5 6 7; do SHARD=$i/20 python -W ignore -m experiments.pilot_steered real 'Hospital' & done; wait; }"}
+          - {name: real-hospital-2, cmd: "{ for i in 8 9 10 11; do SHARD=$i/20 python -W ignore -m experiments.pilot_steered real 'Hospital' & done; wait; }"}
+          - {name: real-hospital-3, cmd: "{ for i in 12 13 14 15; do SHARD=$i/20 python -W ignore -m experiments.pilot_steered real 'Hospital' & done; wait; }"}
+          - {name: real-hospital-4, cmd: "{ for i in 16 17 18 19; do SHARD=$i/20 python -W ignore -m experiments.pilot_steered real 'Hospital' & done; wait; }"}
+          - {name: real-primary_school-0, cmd: "{ for i in 0 1 2 3; do SHARD=$i/20 python -W ignore -m experiments.pilot_steered real 'Primary school' & done; wait; }"}
+          - {name: real-primary_school-1, cmd: "{ for i in 4 5 6 7; do SHARD=$i/20 python -W ignore -m experiments.pilot_steered real 'Primary school' & done; wait; }"}
+          - {name: real-primary_school-2, cmd: "{ for i in 8 9 10 11; do SHARD=$i/20 python -W ignore -m experiments.pilot_steered real 'Primary school' & done; wait; }"}
+          - {name: real-primary_school-3, cmd: "{ for i in 12 13 14 15; do SHARD=$i/20 python -W ignore -m experiments.pilot_steered real 'Primary school' & done; wait; }"}
+          - {name: real-primary_school-4, cmd: "{ for i in 16 17 18 19; do SHARD=$i/20 python -W ignore -m experiments.pilot_steered real 'Primary school' & done; wait; }"}
+          - {name: real-office-0, cmd: "{ for i in 0 1 2 3; do SHARD=$i/20 python -W ignore -m experiments.pilot_steered real 'Office' & done; wait; }"}
+          - {name: real-office-1, cmd: "{ for i in 4 5 6 7; do SHARD=$i/20 python -W ignore -m experiments.pilot_steered real 'Office' & done; wait; }"}
+          - {name: real-office-2, cmd: "{ for i in 8 9 10 11; do SHARD=$i/20 python -W ignore -m experiments.pilot_steered real 'Office' & done; wait; }"}
+          - {name: real-office-3, cmd: "{ for i in 12 13 14 15; do SHARD=$i/20 python -W ignore -m experiments.pilot_steered real 'Office' & done; wait; }"}
+          - {name: real-office-4, cmd: "{ for i in 16 17 18 19; do SHARD=$i/20 python -W ignore -m experiments.pilot_steered real 'Office' & done; wait; }"}
+          - {name: real-high_school-0, cmd: "{ for i in 0 1 2 3; do SHARD=$i/20 python -W ignore -m experiments.pilot_steered real 'High school' & done; wait; }"}
+          - {name: real-high_school-1, cmd: "{ for i in 4 5 6 7; do SHARD=$i/20 python -W ignore -m experiments.pilot_steered real 'High school' & done; wait; }"}
+          - {name: real-high_school-2, cmd: "{ for i in 8 9 10 11; do SHARD=$i/20 python -W ignore -m experiments.pilot_steered real 'High school' & done; wait; }"}
+          - {name: real-high_school-3, cmd: "{ for i in 12 13 14 15; do SHARD=$i/20 python -W ignore -m experiments.pilot_steered real 'High school' & done; wait; }"}
+          - {name: real-high_school-4, cmd: "{ for i in 16 17 18 19; do SHARD=$i/20 python -W ignore -m experiments.pilot_steered real 'High school' & done; wait; }"}
+          - {name: real-email-eu-0, cmd: "{ for i in 0 1 2 3; do SHARD=$i/20 python -W ignore -m experiments.pilot_steered real 'Email-Eu' & done; wait; }"}
+          - {name: real-email-eu-1, cmd: "{ for i in 4 5 6 7; do SHARD=$i/20 python -W ignore -m experiments.pilot_steered real 'Email-Eu' & done; wait; }"}
+          - {name: real-email-eu-2, cmd: "{ for i in 8 9 10 11; do SHARD=$i/20 python -W ignore -m experiments.pilot_steered real 'Email-Eu' & done; wait; }"}
+          - {name: real-email-eu-3, cmd: "{ for i in 12 13 14 15; do SHARD=$i/20 python -W ignore -m experiments.pilot_steered real 'Email-Eu' & done; wait; }"}
+          - {name: real-email-eu-4, cmd: "{ for i in 16 17 18 19; do SHARD=$i/20 python -W ignore -m experiments.pilot_steered real 'Email-Eu' & done; wait; }"}
+          - {name: real-collegemsg-0, cmd: "{ for i in 0 1 2 3; do SHARD=$i/20 python -W ignore -m experiments.pilot_steered real 'CollegeMsg' & done; wait; }"}
+          - {name: real-collegemsg-1, cmd: "{ for i in 4 5 6 7; do SHARD=$i/20 python -W ignore -m experiments.pilot_steered real 'CollegeMsg' & done; wait; }"}
+          - {name: real-collegemsg-2, cmd: "{ for i in 8 9 10 11; do SHARD=$i/20 python -W ignore -m experiments.pilot_steered real 'CollegeMsg' & done; wait; }"}
+          - {name: real-collegemsg-3, cmd: "{ for i in 12 13 14 15; do SHARD=$i/20 python -W ignore -m experiments.pilot_steered real 'CollegeMsg' & done; wait; }"}
+          - {name: real-collegemsg-4, cmd: "{ for i in 16 17 18 19; do SHARD=$i/20 python -W ignore -m experiments.pilot_steered real 'CollegeMsg' & done; wait; }"}
+    env:
+      OMP_NUM_THREADS: "1"
+      OPENBLAS_NUM_THREADS: "1"
+      MKL_NUM_THREADS: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: |
+          pip install numpy scipy networkx
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - name: Data
+        run: |
+          mkdir -p data/raw/temporal data/raw/sociopatterns
+          for f in CollegeMsg.txt.gz email-Eu-core-temporal.txt.gz; do curl -sSfL "https://snap.stanford.edu/data/$f" -o "data/raw/temporal/$f"; done
+          for n in sp_hospital sp_office sp_primary_school; do curl -sSfL "https://networks.skewed.de/net/$n/files/$n.csv.zip" -o "data/raw/sociopatterns/$n.csv.zip"; done
+          curl -sSfL "https://networks.skewed.de/net/sp_high_school_new/files/2012.csv.zip" -o data/raw/sociopatterns/sp_high_school_2012.csv.zip
+      - run: |
+          set -o pipefail
+          ${{ matrix.cmd }} 2>&1 | tee run.log
+          if grep -q "Traceback" run.log; then echo "a process crashed"; exit 1; fi
+          n=$( (find outputs/pilot_steered -name '*.jsonl' 2>/dev/null || true) | wc -l); echo "result files: $n"; test "$n" -gt 0
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.name }}
+          path: |
+            outputs/pilot_steered/**/*.jsonl
+            run.log
+  summary:
+    needs: [run]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install numpy scipy networkx
+      - uses: actions/download-artifact@v4
+        with:
+          path: outputs/pilot_steered/dl
+      - run: |
+          cp outputs/pilot_steered/dl/tiny/outputs/pilot_steered/tiny.jsonl outputs/pilot_steered/ 2>/dev/null || find outputs/pilot_steered/dl -name tiny.jsonl -exec cp {} outputs/pilot_steered/ \;
+          python -W ignore -m experiments.pilot_steered summary 2>&1 | tee outputs/pilot_steered/summary.txt
+      - name: Push results to the branch
+        if: always()
+        run: |
+          mkdir -p outputs/pilot_steered/real
+          find outputs/pilot_steered/dl -path '*real*' -name '*.jsonl' -exec cp {} outputs/pilot_steered/real/ \;
+          git config user.name "github-actions[bot]"
+          git config user.email "41898299+github-actions[bot]@users.noreply.github.com"
+          git add -f outputs/pilot_steered/*.json outputs/pilot_steered/*.jsonl outputs/pilot_steered/*.txt outputs/pilot_steered/real || true
+          git commit -m "Steered pilot results (run ${{ github.run_id }})" || exit 0
+          for i in 1 2 3 4 5; do git pull --rebase -q origin revision/ojcs-reviews && git push -q origin HEAD:revision/ojcs-reviews && break; sleep 7; done
