@@ -1,0 +1,52 @@
+{
+ "R1": false,
+ "R2": {
+  "MP": {
+   "better on": 3,
+   "worse on": 0
+  },
+  "BP": {
+   "better on": 6,
+   "worse on": 0
+  },
+  "SME": {
+   "better on": 6,
+   "worse on": 0
+  },
+  "Distance center": {
+   "better on": 6,
+   "worse on": 0
+  },
+  "GCNSI": {
+   "better on": 6,
+   "worse on": 0
+  },
+  "Temporal GCN": {
+   "better on": 6,
+   "worse on": 0
+  },
+  "Arrival GNN": {
+   "better on": 6,
+   "worse on": 0
+  }
+ },
+ "R3": null,
+ "R4": 1.01274939006037,
+ "R5": true,
+ "networks complete": [
+  "Hospital",
+  "Primary school",
+  "Office",
+  "High school",
+  "Email-Eu",
+  "CollegeMsg"
+ ],
+ "R2 pass": false,
+ "pass": false
+}
+Hospital {'Corrected': 0.389, 'MF': 0.357, 'MP': 0.357, 'BP': 0.287, 'SME': 0.168, 'Distance center': 0.12, 'GCNSI': 0.152, 'Temporal GCN': 0.292, 'Arrival GNN': 0.273} None
+Primary school {'Corrected': 0.373, 'MF': 0.377, 'MP': 0.379, 'BP': 0.23, 'SME': 0.132, 'Distance center': 0.078, 'GCNSI': 0.139, 'Temporal GCN': 0.242, 'Arrival GNN': 0.26} None
+Office {'Corrected': 0.506, 'MF': 0.474, 'MP': 0.485, 'BP': 0.425, 'SME': 0.189, 'Distance center': 0.101, 'GCNSI': 0.189, 'Temporal GCN': 0.31, 'Arrival GNN': 0.305} None
+High school {'Corrected': 0.487, 'MF': 0.491, 'MP': 0.503, 'BP': 0.357, 'SME': 0.181, 'Distance center': 0.079, 'GCNSI': 0.161, 'Temporal GCN': 0.262, 'Arrival GNN': 0.306} None
+Email-Eu {'Corrected': 0.547, 'MF': 0.486, 'MP': 0.492, 'BP': 0.429, 'SME': 0.18, 'Distance center': 0.196, 'GCNSI': 0.253, 'Temporal GCN': 0.353, 'Arrival GNN': 0.37} None
+CollegeMsg {'Corrected': 0.488, 'MF': 0.456, 'MP': 0.472, 'BP': 0.395, 'SME': 0.1, 'Distance center': 0.037, 'GCNSI': 0.093, 'Temporal GCN': 0.184, 'Arrival GNN': 0.292} None
