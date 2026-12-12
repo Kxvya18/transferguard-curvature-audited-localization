@@ -634,3 +634,30 @@ Rule:
 - **R5 (nesting check):** held-out log-loss of the corrected score <= MF's on every network.
 - Pass = R1-R5: the correction becomes the method. A failure is reported; the method may change and
   is then re-tested under this same rule on fresh outbreaks (new seeds); the rule does not change.
+
+### 16.1 Result (run 48832577177): passes as written, verdict withheld pending 16.2
+
+All six networks complete. R1 passes (vs MF: Hospital +0.060, Office +0.050, High school +0.041,
+Email-Eu +0.059, CollegeMsg +0.044, all significant; Primary school +0.001, n.s.). R2 passes (better
+than MP 5/6, BP 5/6, SME 6/6, distance center 6/6, GCNSI 6/6, Temporal GCN 5/6, Arrival GNN 6/6; never
+worse). R3 = 0.91. R4 = 1.02x MF time. R5 passes (held-out log-loss lower on all 6).
+
+**Referee check, so no claim yet:** on the two-axis outbreaks the corrected score beats the exact
+posterior on Hospital (MRR 0.421 vs 0.366) and Office (0.592 vs 0.537). Under the same prior an exact
+posterior cannot be beaten on average, so the correction must be using information the exact
+posterior does not have. The obvious candidate is the simulator's source prior: the source is
+always a person with a contact in the start window (the "contact-start prior", dropped earlier as
+a benchmark artifact). The correction can learn that from activity features, and the exact
+posterior (uniform prior) does not have it. R3 is unreliable for the same reason: it is above 1 on
+Hospital (2.15) and Office (27.8), and 0.30 / 0.33 / 0.85 on High school, Email-Eu and CollegeMsg.
+
+## 16.2 Artifact check, rule fixed before running (2026-12-12)
+
+(a) The same pilot with any_start=True for training AND test outbreaks: the source is anyone
+present at the start window, so the contact-start prior carries no information.
+(b) In the original setting, add MF with the contact-start prior (contact_start_scores) as a
+competitor on the same 1,000 test outbreaks.
+Rule: the correction is the method only if R1 and R2 of section 16 pass in (a) (R3 does not
+apply: no exact reference there; R4 and R5 must pass). (b) is reported: if the correction does not
+beat MF + contact-start prior in the original setting, the original-setting gains are attributed to
+the prior and not claimed.
