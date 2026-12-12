@@ -1,0 +1,186 @@
+{
+ "rule": {
+  "networks": [
+   "Hospital",
+   "Primary school",
+   "Office",
+   "High school",
+   "Email-Eu"
+  ],
+  "C": false,
+  "E networks": 5,
+  "pass": false
+ },
+ "networks": {
+  "Hospital": {
+   "outbreaks": 100,
+   "exact": {
+    "n": 100,
+    "error": 0.22,
+    "95% low": 0.14330357674981445,
+    "95% high": 0.3139196537863178,
+    "mean stopping offset": 6.03,
+    "share forced to act at the last check": 0.79
+   },
+   "MF": {
+    "n": 100,
+    "error": 0.25,
+    "95% low": 0.16877973809934185,
+    "95% high": 0.3465524957588082,
+    "mean stopping offset": 6.26,
+    "share forced to act at the last check": 0.81
+   },
+   "fixed-time baseline": {
+    "offset": 11,
+    "error": 0.22
+   },
+   "exact earlier than fixed": {
+    "mean difference": -4.97,
+    "p (one-sided)": 2.272955462159162e-27
+   },
+   "C": false,
+   "E": true,
+   "MF overconfident": true,
+   "median seconds per check": {
+    "MF": 0.0439910888671875,
+    "exact": 13.265491604804993
+   }
+  },
+  "Primary school": {
+   "outbreaks": 100,
+   "exact": {
+    "n": 100,
+    "error": 0.32,
+    "95% low": 0.23021991676157702,
+    "95% high": 0.4207668616316226,
+    "mean stopping offset": 3.64,
+    "share forced to act at the last check": 0.69
+   },
+   "MF": {
+    "n": 100,
+    "error": 0.39,
+    "95% low": 0.294010414853417,
+    "95% high": 0.49268552036763646,
+    "mean stopping offset": 3.5,
+    "share forced to act at the last check": 0.58
+   },
+   "fixed-time baseline": {
+    "offset": 7,
+    "error": 0.29
+   },
+   "exact earlier than fixed": {
+    "mean difference": -3.36,
+    "p (one-sided)": 2.1908887368165194e-36
+   },
+   "C": false,
+   "E": true,
+   "MF overconfident": true,
+   "median seconds per check": {
+    "MF": 0.15709757804870605,
+    "exact": 126.99905037879944
+   }
+  },
+  "Office": {
+   "outbreaks": 100,
+   "exact": {
+    "n": 100,
+    "error": 0.27,
+    "95% low": 0.18606642229074058,
+    "95% high": 0.3680162729089749,
+    "mean stopping offset": 9.5,
+    "share forced to act at the last check": 0.56
+   },
+   "MF": {
+    "n": 100,
+    "error": 0.32,
+    "95% low": 0.23021991676157702,
+    "95% high": 0.4207668616316226,
+    "mean stopping offset": 9.64,
+    "share forced to act at the last check": 0.53
+   },
+   "fixed-time baseline": {
+    "offset": 23,
+    "error": 0.27
+   },
+   "exact earlier than fixed": {
+    "mean difference": -13.5,
+    "p (one-sided)": 1.1703866540745674e-36
+   },
+   "C": false,
+   "E": true,
+   "MF overconfident": true,
+   "median seconds per check": {
+    "MF": 0.10669445991516113,
+    "exact": 50.74831819534302
+   }
+  },
+  "High school": {
+   "outbreaks": 100,
+   "exact": {
+    "n": 100,
+    "error": 0.2,
+    "95% low": 0.12665555210195584,
+    "95% high": 0.2918426890886281,
+    "mean stopping offset": 6.2,
+    "share forced to act at the last check": 0.51
+   },
+   "MF": {
+    "n": 100,
+    "error": 0.24,
+    "95% low": 0.16022461317144718,
+    "95% high": 0.3357354892709986,
+    "mean stopping offset": 5.75,
+    "share forced to act at the last check": 0.41
+   },
+   "fixed-time baseline": {
+    "offset": 15,
+    "error": 0.18
+   },
+   "exact earlier than fixed": {
+    "mean difference": -8.8,
+    "p (one-sided)": 1.0778184828440076e-36
+   },
+   "C": false,
+   "E": true,
+   "MF overconfident": true,
+   "median seconds per check": {
+    "MF": 0.11600637435913086,
+    "exact": 95.24257493019104
+   }
+  },
+  "Email-Eu": {
+   "outbreaks": 40,
+   "exact": {
+    "n": 40,
+    "error": 0.125,
+    "95% low": 0.04185962613861671,
+    "95% high": 0.2680329173617204,
+    "mean stopping offset": 2.55,
+    "share forced to act at the last check": 0.525
+   },
+   "MF": {
+    "n": 40,
+    "error": 0.15,
+    "95% low": 0.05710225815452586,
+    "95% high": 0.29835266683957645,
+    "mean stopping offset": 2.45,
+    "share forced to act at the last check": 0.425
+   },
+   "fixed-time baseline": {
+    "offset": 6,
+    "error": 0.125
+   },
+   "exact earlier than fixed": {
+    "mean difference": -3.45,
+    "p (one-sided)": 6.241741397387148e-16
+   },
+   "C": true,
+   "E": true,
+   "MF overconfident": false,
+   "median seconds per check": {
+    "MF": 1.0707775354385376,
+    "exact": 713.2054339647293
+   }
+  }
+ }
+}
