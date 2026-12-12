@@ -794,3 +794,67 @@ Diagnostic, reported, not part of any pass (computed from the run files):
   posterior's mass is at or below its hit rate on 4/5 (Office 0.77 vs 0.73 the exception).
 - Use: direct evidence that MF is overconfident and the exact posterior is calibrated, for the
   comparison paper (route C). Per check, exact costs 13 s (Hospital) to 713 s (Email-Eu); MF 0.04-1.1 s.
+
+## 19. Route C: comparison paper against the exact posterior, plan and rules fixed before running (2026-12-12)
+
+Working title: "How far are source localizers from the Bayes posterior? Sparse timed observers on
+temporal contact networks." Type: comparison/benchmark paper. Targets: Physical Review E, Journal
+of Complex Networks, Applied Network Science (not IEEE Transactions). Nearest prior work and how
+this differs: Brack, Sterchi, Hilfiker, Bernstein, arXiv:2611.23175 (full SIR snapshot at a known
+time, known duration, methods ranked against each other). Here: sparse observers with infection
+times, start and rate unknown, every method measured against a validated exact posterior.
+
+Principle: a comparison paper claims findings, not wins. Each finding below is written into the
+paper only if its test holds; otherwise the paper reports the measured result without the claim.
+No setting, method or network is dropped after results are seen.
+
+### 19.1 Fixed design
+- Networks (6): Hospital, Primary school, Office, High school, Email-Eu, CollegeMsg (benchmark
+  windows and horizons as in DATASETS).
+- Outbreaks: 200 per network and source prior (CollegeMsg: 100, cost), SI, rate uniform on
+  {0.1, 0.3, 0.5, 0.7, 0.9}, 10% observers, seeds fixed in the script before running.
+- Two source priors: "contact-start" (the simulator's default: source has a contact in the start
+  window) and "any-start" (anyone present). Main results use any-start; contact-start is the
+  artifact experiment.
+- Reference: exact posterior by the particle filter (validated, section 17.1 U: 0 failures in 300
+  tiny instances), 300 particles, same 8 x 5 start/rate grid, uniform prior. Its own Monte Carlo
+  error is reported (2 independent runs on 20 outbreaks per network; rank agreement).
+- Methods (12): MF, DMP, BP (sib), SME, simulation posterior, distance center, Jordan center, LPSI,
+  GCNSI, Temporal GCN, Arrival GNN, annfore (Biazzo 2022), plus the Backtracking Network (Ru et al.
+  AAAI 2023) adapted to observer times, if its public code can be adapted without changing its
+  architecture; if not, this is stated as a limitation. Learned methods: 1,000 training outbreaks per
+  network under the same prior and rate distribution as the test set (main), early stopping on 20%.
+- Metrics: MRR, top-5 hit, log-loss (proper; methods with no probabilities get a softmax of their
+  score with temperature fitted on the training outbreaks), 90% credible-set size and coverage,
+  reliability of top-5 mass, and seconds per outbreak.
+- Statistics: paired differences over outbreaks, 95% t-intervals; coverage by Clopper-Pearson.
+
+### 19.2 Findings and their tests
+- **F1 Gap to the ceiling.** For every method and network: MRR and log-loss gap to exact, with CI.
+  Claim "method X is near-optimal on network N" only if its MRR gap CI lies within [-0.02, 0.02].
+- **F2 Calibration.** Claim "X is overconfident on N" only if its 90% set coverage CI upper end is
+  below 0.90 (or, for top-5, mean mass exceeds hit rate with the paired CI excluding 0). Claim "the
+  exact posterior is calibrated" only if its 90% coverage CI contains 0.90 on at least 5 of 6.
+- **F3 Prior artifact in learned methods.** Train each learned method under contact-start, test
+  under any-start and under contact-start. Claim "X exploits the simulator's source prior" only if
+  (a) its MRR under matched contact-start testing exceeds exact's any-start-to-contact-start gain
+  is not the explanation: the claim needs MRR(train contact, test contact) - MRR(train contact,
+  test any) significantly larger than the same difference for the exact posterior (which uses a
+  uniform prior), on at least 4 of 6 networks.
+- **F4 Where the error comes from.** Exact told the true start time and rate vs exact with them
+  unknown vs MF (two-axis, section 15). Claim "unknown timing costs more than approximation" only
+  if the timing gap exceeds the approximation gap with the paired CI excluding 0 on at least 4/6.
+- **F5 Robustness.** Observer fraction 5% / 10% / 20%; SIR with recovery (mean 5 windows; exact
+  filter extended to SIR only if it passes the same tiny unbiasedness check, else SIR is reported
+  without the reference); report delay of 0-2 windows with the model assuming none. Each is
+  reported as a gap-to-ceiling table; claims as in F1/F2.
+- **F6 Sequential use** (from section 18.1): when the exact rule stops, its error is within alpha;
+  MF's stopping error is reported beside it. Re-run on the 200 any-start outbreaks; claim only if
+  exact's error-when-stopped CI upper end is <= 0.15 and MF's lower end is above exact's estimate.
+
+### 19.3 Order and budget (GitHub Actions, CPU)
+1. Stage 1 (main table, F1, F2, F4): exact + 12 methods, any-start. Estimated 300-500 CPU-hours,
+   run as matrix shards of 4 processes.
+2. Stage 2 (F3): learned methods retrained under contact-start, plus exact on contact-start.
+3. Stage 3 (F5, F6) sweeps on the four SocioPatterns networks plus Email-Eu.
+4. Writing only after all stages finish; numbers in the paper come from the summary files only.
