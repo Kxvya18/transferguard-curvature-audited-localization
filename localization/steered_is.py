@@ -13,9 +13,8 @@ times the chance that it does not reach those reported healthy. Both chances com
 from __future__ import annotations
 
 import numpy as np
+import scipy.sparse as sp
 from scipy.special import logsumexp
-
-from localization.exact_is import contact_counts  # noqa: F401  (same contact format)
 
 CLIP = 8.0  # |log L| is capped; any finite L keeps the estimate unbiased
 EPS = 1e-9
@@ -76,8 +75,10 @@ def log_likelihood(graph, outbreak, source, start, p, particles, rng, counts, ta
     log1mp = np.log1p(-p)
     for t in range(begin, t_obs - 1):
         c = counts.get(t)
-        k = (infected.astype(np.float64) @ c.toarray()) if c is not None and n <= 3000 and False else (
-            np.asarray((c.T @ infected.T.astype(np.float64)).T) if c is not None else np.zeros((particles, n)))
+        if c is not None:  # infectious contacts per person, as in exact_is
+            k = np.asarray((sp.csr_matrix(infected.astype(np.float64)) @ c).todense())
+        else:
+            k = np.zeros((particles, n))
         susceptible = ~infected
         escape_log = k * log1mp
         # steered proposal for everyone who is not an observer
