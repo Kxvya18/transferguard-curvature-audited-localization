@@ -712,3 +712,39 @@ Pilot (experiments/pilot_steered.py):
 - Pass = U and S: the steered filter is the method, and the end-to-end run (full posterior on many
   outbreaks vs every competitor) is fixed in a new section before it runs. If S fails, the measured
   speed-up is reported (route C), and the rule does not change.
+
+## 18. Sequential localization with a stopping rule, rule fixed before running (2026-12-12)
+
+Idea (literature check 2026-12-12: no stopping-rule localizer for network sources with timed
+observers found; closest: QuickStop, SIGMETRICS 2019, detects misinformation but does not locate a
+source; Spinelli et al. WWW 2017, online placement, no stopping). Reports arrive over time. After
+each check the localizer has a posterior over people (start and rate summed out) and stops the
+first time its top-K people hold at least 1 - alpha of the posterior; they are then tested or
+isolated. Under the model, if the posterior is the exact one, P(source not in the set at stopping)
+<= alpha (the posterior mass outside the set is the conditional error, at any stopping time).
+Mean field is reported overconfident in a new comparative study (Brack, Sterchi, Hilfiker,
+Bernstein, arXiv:2611.23175); if so, a mean-field stopping rule breaks alpha, and only a calibrated
+(exact) posterior keeps it.
+
+Pilot (experiments/pilot_sequential.py), K = 5, alpha = 0.1:
+- Outbreaks with no prior to exploit: source anyone present at the start window (any_start), rate
+  drawn uniformly from the grid (0.1-0.9), 10% observers, each network's benchmark horizon.
+  Networks: Hospital, Primary school, Office, High school (100 outbreaks each), Email-Eu (40, cost).
+  CollegeMsg left out (exact posterior too costly per check).
+- Checks every 2 windows from the window after the first report to the horizon; at each check the
+  reports known by then are used (observers infected later look healthy).
+- Posteriors: exact (particle filter, 300 particles, every feasible person x 8 start times x 5 rates,
+  uniform prior) and MF (same grid). If a rule never stops, it acts at the last check.
+- Fixed-time baseline: act at the same offset after the first report in every outbreak, using the
+  exact posterior's top 5; the earliest offset whose error over the outbreaks is <= 0.10 (chosen on
+  the test outbreaks themselves, which favours the baseline).
+
+Rule:
+- **C (calibration):** the exact stopping rule's error (source not in the 5 at stopping) has a 95%
+  Clopper-Pearson interval whose lower end is <= 0.10, on all 5 networks.
+- **E (earlier action):** the exact stopping rule's mean stopping offset is significantly earlier
+  (one-sample t, 5%) than the fixed-time baseline's offset, on at least 4 of 5 networks.
+- Reported, not part of the pass: MF's error at its own stopping time; "MF is overconfident" is
+  claimed only where the lower end of its 95% interval is above 0.10.
+- Pass = C and E: sequential localization becomes the method; theory (stopping-time bound in terms
+  of the network) and the end-to-end comparison are fixed in a new section before they run.
