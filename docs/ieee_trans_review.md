@@ -996,3 +996,31 @@ Decisions, fixed before any results were seen:
   Comparisons that need no ceiling, such as method against method, keep all 8 networks and their original thresholds.
 - **The top-up run resumes from run 1.** It downloads run 1's results and runs only the (outbreak, rate, run) tasks, outbreaks and models that are missing. Seeds are per task, so a task gives the same result in either run. Lines cut off at a time limit are ignored and run again. The summary takes the union of the runs. If a task somehow appears twice, the summary keeps the copy from the earlier run.
 - **Equal tuning is unchanged.** Every method keeps its stage-0 configuration.
+
+### 19.10 Stage-1 statistics, fixed before the summary is first run
+
+`python -m experiments.routec summary` computes every stage-1 number. The procedures below were written before it first ran on any stage-1 data.
+
+- **Per-outbreak metrics**, for each method:
+  - reciprocal rank, with ties sharing the average rank;
+  - top-1 and top-5 hit;
+  - mixed log-loss, using p' = 0.999 p + 0.001/n;
+  - size of the smallest set holding 90% of the probability, and whether it contains the source;
+  - top-5 mass;
+  - seconds.
+
+  Ranks use each method's own score:
+  - exact: its log posterior;
+  - BP: its combined score;
+  - centers and LPSI: their raw scores;
+  - every other method: its probabilities.
+- **Exact posterior.** For each rate the run stores the log of the likelihood summed over start times. These are combined with a uniform prior over (start, rate) and normalised over the candidates. Exact told uses only the true start and rate. An outbreak has an exact posterior only if every rate task of run A finished.
+- **Monte Carlo re-check (19.8)** is applied on the first 20 outbreaks that have both runs A and B. It passes if |MRR(A) − MRR(B)| ≤ 0.01 and the top-1 person is the same in at least 19 of 20 outbreaks. A network that fails is reported without a ceiling.
+- **Temperatures** for distance center, Jordan center and LPSI are chosen from 101 values spaced logarithmically from 0.01 to 1000. The chosen value minimises the mean mixed log-loss on the 100 validation outbreaks.
+- **Paired differences** are taken over the outbreaks both methods share, with a 95% t-interval and a two-sided t-test p-value.
+- **F1, near-optimal.** This is tested with two one-sided t-tests (TOST) for the MRR gap lying inside the band. "Near-optimal" holds only if the TOST p-value passes Holm's correction at familywise level 0.025 across all (method, network) pairs. For a single comparison this is the same as the 95% interval lying inside the band. "Differs from exact" uses two-sided p-values with Holm's correction at 0.05 across the same family.
+- **F2, overconfidence.** "Coverage below 0.90" uses a one-sided binomial test, P(X ≤ k | 0.9). "Top-5 mass above top-5 hit" uses a one-sided paired t-test. Each is Holm-corrected at 0.05 across all (method, network) pairs. Coverage is reported with Clopper-Pearson 95% intervals. "Exact is calibrated" holds if its 90% coverage interval contains 0.90 on at least 6 of the 6 ceiling networks (19.9).
+- **F4.** The paired difference per outbreak is (RR exact told − RR exact) − (RR exact − RR MF), with MF on the network's main grid. The claim holds if this difference is positive and passes Holm's correction at 0.05 across the ceiling networks, on at least 4 of 6.
+- **No-ceiling networks** (CollegeMsg, Copenhagen) report each method's paired MRR difference against MF.
+- **Grid effect.** For MF and MP, the main grid's RR minus the other grid's RR, paired.
+- **Outputs:** `outputs/routec/stage1_summary.json` and per-outbreak `outputs/routec/stage1_metrics.csv.gz`.
