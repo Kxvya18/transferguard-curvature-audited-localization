@@ -831,8 +831,7 @@ Bonferroni-adjusted intervals).
   center, LPSI, GCNSI, Temporal GCN, Arrival GNN, annfore (Biazzo et al. 2022; told start and rate,
   compared against exact told, because its grid sum is too costly; it takes 1,500-13,000 s per
   outbreak on the 75-person Hospital network, so it runs only on the three smallest networks,
-  Hospital, Office and HT2009, at the setting validated earlier, 3,000 beta steps x 1,000
-  samples), and the Backtracking Network
+  Hospital, Office and HT2009, at the setting validated earlier (section 19.8), and the Backtracking Network
   (Ru et al., AAAI 2023), ported from public code (the Brack et al. Zenodo release) with its
   architecture unchanged and observer times as input features. If it cannot be ported without
   architecture changes, the paper says so and reports only what could be run.
@@ -951,3 +950,30 @@ exact posterior costs about 26,000 s on CollegeMsg (more than one 6-hour job), a
 Copenhagen and 3,100 s on Email-Eu. Stage 1 would need about 3,300 CPU-hours for CollegeMsg
 alone and about 4,300 in total, against the 800-1,000 planned. A decision on CollegeMsg is
 recorded below before stage 1 runs.
+
+### 19.8 Stage 1 settings, fixed before stage 1 runs (2026-12-13)
+Decided from stage-0 cost, not from any method's results.
+- **CollegeMsg moves to the no-ceiling group** (user decision, 2026-12-13): every method except
+  exact runs on 200 test outbreaks; it is reported with the scope network (19.5), clearly
+  labelled as having no exact reference. Seven networks keep the ceiling.
+- **Monte Carlo re-check at 1,000 particles** (rule 19.3) is built into stage 1: on High school,
+  Email-Eu and Copenhagen, the first 20 test outbreaks get a second independent exact run, and the
+  19.3 rule is applied to it. A network that fails is reported without a ceiling.
+- **BP stays on the default 8 x 5 grid everywhere**: on the fine grid it would cost about 18 times
+  more (about 18 hours per outbreak on Copenhagen). MF and MP run on both grids; their main results
+  use the grid the 19.3 rule chose for each network, and the default-vs-fine difference is reported
+  for MF, MP and exact (a finding, 19.7).
+- **annfore**: the setting validated against exact enumeration on tiny graphs (outputs/ann_comparison,
+  validate_1000x1000: 1,000 beta steps x 1,000 samples; the 3,000-step runs take about 12,000 s per
+  outbreak on Office), told the true start and rate, on the first 50 test outbreaks of Hospital,
+  Office and HT2009; compared with exact told on the same outbreaks.
+- **Backtracking Network**: ported separately (stage 1b); not in this run.
+- **Log-loss**: every method's probabilities are mixed with the uniform distribution,
+  p' = 0.999 p + 0.001 / n, so a zero on the true source does not give an infinite loss; the same
+  for all methods. Distance center, Jordan center and LPSI give scores only: softmax of score / T
+  with T fitted by log-loss on the 100 validation outbreaks. GNNs: softmax of their logits. BP:
+  its combined score is a log posterior up to a constant (softmax, T = 1).
+- **Seeds**: test outbreaks 704 (stage 0 used 701, validation 702, training 703).
+- **Exact runs** are split into one task per (outbreak, rate) to fit the 6-hour job limit.
+- **Budget**: about 1,700 CPU-hours (exact about 1,100, of which Copenhagen about 700; BP about
+  450; the rest about 150), above the 800-1,000 planned; this is wall time on free runners.
