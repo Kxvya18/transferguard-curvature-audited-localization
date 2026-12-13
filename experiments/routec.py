@@ -4,6 +4,13 @@ Stage 0 (section 19.3):
   SHARD=k/K python -m experiments.routec reference <network> <count>   Monte Carlo and grid checks
   python -m experiments.routec tune <network> <method> <config index>  equal tuning (section 19.2)
   python -m experiments.routec stage0                                  apply the stage-0 rules
+
+Stage 1 (section 19.4, settings in section 19.8):
+  SHARD=k/K python -m experiments.routec exact <network>      exact posterior, one task per (outbreak, rate)
+  SHARD=k/K python -m experiments.routec methods <network>    MF, MP, SME, simulation posterior, centers, LPSI
+  SHARD=k/K python -m experiments.routec bp <network>         belief propagation
+  python -m experiments.routec learned <network> <model>      GCNSI, Temporal GCN, Arrival GNN
+  SHARD=k/K python -m experiments.routec annfore <network>    annfore, told (three smallest networks)
 """
 from __future__ import annotations
 
@@ -256,11 +263,202 @@ def stage0():
     print(json.dumps(result, indent=1))
 
 
+# ---- Stage 1 (section 19.4; settings from stage 0 and section 19.8) ----------------------------
+SEED["test"] = 704
+NO_CEILING, N_NO_CEILING = ("CollegeMsg",), 200
+ANN_NETWORKS, N_ANN = ("Hospital", "Office", "HT2009"), 50
+N_RECHECK = 20
+
+
+def settings(name):
+    """Stage-1 settings of a network: particles, grid, test outbreaks, tuned configurations."""
+    s0 = json.loads((OUT / "stage0_summary.json").read_text())[name]
+    st = dict(s0["stage 1"])
+    if name in NO_CEILING:
+        st["test outbreaks"] = N_NO_CEILING
+    st["tuning"] = {m: v["config"] for m, v in s0["tuning"].items()}
+    return st
+
+
+def grid(st):
+    """(number of start times or None for all, rates) of the grid the stage-0 rule chose."""
+    return (None, FINE) if st["grid"] == "fine" else (8, PROBS)
+
+
+def test_outbreak(graph, horizon, lookback, i):
+    ob, rate = draw(graph, horizon, SEED["test"], i)
+    return ob, rate, est.build_context(graph, ob, lookback)
+
+
+def sparse(values, keep):
+    idx = np.flatnonzero(keep)
+    return {"i": idx.tolist(), "v": [float(f"{x:.6g}") for x in values[idx]]}
+
+
+def shard_of():
+    return tuple(map(int, os.environ.get("SHARD", "0/1").split("/")))
+
+
+def run_exact(name):
+    """One task per (outbreak, rate): log of the likelihood summed over start times, per candidate.
+    Rate index -1 is 'told': the true start time and the true rate only."""
+    from localization.mean_field import _start_times, mean_field_loglik
+
+    graph, horizon, lookback = load(name)
+    st = settings(name)
+    n_start, rates = grid(st)
+    n, particles = st["test outbreaks"], st["particles"]
+    tasks = [(i, r, "A") for i in range(n) for r in [*range(len(rates)), -1]]
+    if particles == 1000:
+        tasks += [(i, r, "B") for i in range(N_RECHECK) for r in range(len(rates))]
+    shard, shards = shard_of()
+    folder = OUT / "stage1"
+    folder.mkdir(parents=True, exist_ok=True)
+    cache = {}
+    with (folder / f"exact_{tag(name)}_{shard}of{shards}.jsonl").open("w") as h:
+        for i, r, run in tasks[shard::shards]:
+            if i not in cache:
+                ob, rate, ctx = test_outbreak(graph, horizon, lookback, i)
+                mf = mean_field_loglik(ctx, prob_grid=rates, n_start_times=n_start)
+                cache = {i: (ob, rate, ctx, np.flatnonzero(np.isfinite(mf).any(axis=0)))}
+            ob, rate, ctx, cands = cache[i]
+            rng = np.random.default_rng([705 if run == "A" else 706, i, r + 1])
+            starts, q = (np.array([ob.t_start]), rate) if r < 0 else (_start_times(ctx, n_start), rates[r])
+            counts = exact_is.contact_counts(graph, int(starts.min()), ob.t_observe)
+            start = time.time()
+            lse = [float(logsumexp([exact_is.log_likelihood(graph, ob, int(s), int(t), q, particles, rng, counts)[0]
+                                    for t in starts])) for s in cands]
+            h.write(json.dumps({"network": name, "outbreak": i, "rate index": r, "run": run, "source": int(ob.source),
+                                "cands": cands.tolist(), "lse": lse, "seconds": time.time() - start}) + "\n")
+            h.flush()
+            print(name, i, r, run, round(time.time() - start, 1), flush=True)
+
+
+def run_methods(name):
+    """MF and MP on both grids, SME, simulation posterior (probabilities); distance center,
+    Jordan center, LPSI (scores, also on the validation outbreaks for the softmax temperature)."""
+    from localization.mean_field import mean_field_loglik, message_passing_loglik
+
+    graph, horizon, lookback = load(name)
+    st = settings(name)
+    tune = st["tuning"]
+    shard, shards = shard_of()
+    folder = OUT / "stage1"
+    folder.mkdir(parents=True, exist_ok=True)
+
+    def scores(ctx):
+        return {"Distance center": est.distance_center(ctx), "Jordan center": est.jordan_center(ctx),
+                "LPSI": est.lpsi(ctx, alpha=tune["LPSI"]["alpha"])}
+
+    with (folder / f"methods_{tag(name)}_{shard}of{shards}.jsonl").open("w") as h:
+        for i, ctx, source in validation(graph, horizon, lookback, N_VAL):
+            if i % shards == shard:
+                row = {"network": name, "split": "validation", "outbreak": i, "source": int(source),
+                       "scores": {k: sparse(v, v > est.INFEASIBLE / 2) for k, v in scores(ctx).items()}}
+                h.write(json.dumps(row) + "\n")
+        for i in range(shard, st["test outbreaks"], shards):
+            ob, rate, ctx = test_outbreak(graph, horizon, lookback, i)
+            probs, seconds = {}, {}
+            for label, f in (("MF", mean_field_loglik), ("MP", message_passing_loglik)):
+                for g, (k, rs) in (("default", (8, PROBS)), ("fine", (None, FINE))):
+                    start = time.time()
+                    probs[f"{label} {g} grid"] = posterior(f(ctx, prob_grid=rs, n_start_times=k))[0]
+                    seconds[f"{label} {g} grid"] = time.time() - start
+            c = tune["SME"]
+            start = time.time()
+            probs["SME"] = est.sme_posterior(ctx, np.random.default_rng([7, i]), est.pinto_style(ctx),
+                                             n_simulations=c["simulations"], width=c["width"]).probability
+            seconds["SME"] = time.time() - start
+            c = tune["Simulation posterior"]
+            start = time.time()
+            probs["Simulation posterior"] = est.boltzmann_posterior(ctx, np.random.default_rng([8, i]), n_candidates=c["candidates"],
+                                                                    n_simulations=c["simulations"]).probability
+            seconds["Simulation posterior"] = time.time() - start
+            row = {"network": name, "split": "test", "outbreak": i, "source": int(ob.source), "rate": rate,
+                   "probs": {k: sparse(v, v > 1e-12) for k, v in probs.items()},
+                   "scores": {k: sparse(v, v > est.INFEASIBLE / 2) for k, v in scores(ctx).items()}, "seconds": seconds}
+            h.write(json.dumps(row) + "\n")
+            h.flush()
+            print(name, "methods", i, flush=True)
+
+
+def run_bp(name):
+    """BP (sib), default grid, tuned damping; its combined score is a log posterior up to a constant."""
+    from localization.belief_propagation import bp_scores
+
+    graph, horizon, lookback = load(name)
+    st = settings(name)
+    shard, shards = shard_of()
+    folder = OUT / "stage1"
+    folder.mkdir(parents=True, exist_ok=True)
+    with (folder / f"bp_{tag(name)}_{shard}of{shards}.jsonl").open("w") as h:
+        for i in range(shard, st["test outbreaks"], shards):
+            ob, rate, ctx = test_outbreak(graph, horizon, lookback, i)
+            start = time.time()
+            score = bp_scores(ctx, prob_grid=PROBS, n_start_times=8, damping=st["tuning"]["BP"]["damping"])
+            h.write(json.dumps({"network": name, "outbreak": i, "source": int(ob.source), "seconds": time.time() - start,
+                                "score": sparse(score, score > est.INFEASIBLE / 2)}) + "\n")
+            h.flush()
+            print(name, "BP", i, round(time.time() - start), flush=True)
+
+
+def run_learned(name, method):
+    """Train at the tuned configuration on the stage-0 training outbreaks; softmax of the logits on test."""
+    import torch
+    from localization.learned import predict, train_model
+
+    torch.set_num_threads(2)
+    graph, horizon, lookback = load(name)
+    st = settings(name)
+    c = st["tuning"][method]
+    train = [est.build_context(graph, draw(graph, horizon, SEED["train"], i)[0], lookback) for i in range(N_TRAIN)]
+    start = time.time()
+    model = train_model(method, train, seed=0, epochs=c["epochs"], lr=c["lr"])
+    trained = time.time() - start
+    folder = OUT / "stage1"
+    folder.mkdir(parents=True, exist_ok=True)
+    with (folder / f"learned_{tag(name)}_{tag(method)}.jsonl").open("w") as h:
+        for i in range(st["test outbreaks"]):
+            ob, rate, ctx = test_outbreak(graph, horizon, lookback, i)
+            logits = predict(method, model, ctx)
+            p = np.exp(logits - logsumexp(logits))
+            h.write(json.dumps({"network": name, "method": method, "outbreak": i, "source": int(ob.source),
+                                "seconds training": trained, "prob": sparse(p, p > 1e-12)}) + "\n")
+
+
+def run_annfore(name):
+    """annfore (Biazzo et al. 2022), told the true start and rate, validated setting (section 19.8)."""
+    from localization.ann_biazzo import ann_source_probs
+
+    graph, horizon, lookback = load(name)
+    shard, shards = shard_of()
+    folder = OUT / "stage1"
+    folder.mkdir(parents=True, exist_ok=True)
+    with (folder / f"annfore_{tag(name)}_{shard}of{shards}.jsonl").open("w") as h:
+        for i in range(shard, N_ANN, shards):
+            ob, rate, _ = test_outbreak(graph, horizon, lookback, i)
+            p, seconds = ann_source_probs(graph, ob, ob.t_start, rate, 1000, 1000, seed=i)
+            h.write(json.dumps({"network": name, "outbreak": i, "source": int(ob.source), "seconds": seconds,
+                                "prob": sparse(p, p > 1e-12)}) + "\n")
+            h.flush()
+            print(name, "annfore", i, round(seconds), flush=True)
+
+
 if __name__ == "__main__":
     mode = sys.argv[1]
     if mode == "reference":
         run_reference(sys.argv[2], int(sys.argv[3]))
     elif mode == "tune":
         run_tune(sys.argv[2], sys.argv[3], int(sys.argv[4]))
+    elif mode == "exact":
+        run_exact(sys.argv[2])
+    elif mode == "methods":
+        run_methods(sys.argv[2])
+    elif mode == "bp":
+        run_bp(sys.argv[2])
+    elif mode == "learned":
+        run_learned(sys.argv[2], sys.argv[3])
+    elif mode == "annfore":
+        run_annfore(sys.argv[2])
     else:
         stage0()
