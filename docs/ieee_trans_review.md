@@ -977,3 +977,22 @@ Decided from stage-0 cost, not from any method's results.
 - **Exact runs** are split into one task per (outbreak, rate) to fit the 6-hour job limit.
 - **Budget**: about 1,700 CPU-hours (exact about 1,100, of which Copenhagen about 700; BP about
   450; the rest about 150), above the 800-1,000 planned; this is wall time on free runners.
+
+### 19.9 Stage-1 run 1 and the top-up run (written before any stage-1 metric was computed)
+
+Run 49076619837 (13 December 2026) stopped for two reasons. No ranking, coverage or gap was computed from it before this section was written.
+
+1. **A bug in message passing.** `message_passing_loglik` could not take the fine grid (`n_start_times=None`), so every methods job crashed on its first test outbreak. It now uses the same `_start_times` helper as mean field. Nothing else in the method changed.
+2. **The exact posterior cost far more than the stage-0 estimate.** The measured cost per (outbreak, rate) task was about 9 s for Hospital, 200 s for High school, 1,000 s for Email-Eu and 16,000 s for Copenhagen. The Copenhagen tasks use 1,000 particles and the fine grid, so its ceiling would take about 12,000 CPU-hours. Stage 0 timed 300 particles on fewer start windows, which is why the estimate was low.
+
+Decisions, fixed before any results were seen:
+
+- **Copenhagen joins CollegeMsg in the no-ceiling group.** It has 200 test outbreaks and no exact posterior. Its tests are the method-versus-method comparisons and the scope findings of section 19.5.
+- **Six networks keep the ceiling:** Hospital, Primary school, Office, HT2009, High school and Email-Eu. Every rule of section 19.4 that needs the exact posterior is applied to these six. Its threshold keeps the same share of networks, rounded up:
+  - F2's "7 of 8" becomes 6 of 6.
+  - F3's and F4's "5 of 8" becomes 4 of 6.
+  - F5's "4 of 8" becomes 3 of 6.
+
+  Comparisons that need no ceiling, such as method against method, keep all 8 networks and their original thresholds.
+- **The top-up run resumes from run 1.** It downloads run 1's results and runs only the (outbreak, rate, run) tasks, outbreaks and models that are missing. Seeds are per task, so a task gives the same result in either run. Lines cut off at a time limit are ignored and run again. The summary takes the union of the runs. If a task somehow appears twice, the summary keeps the copy from the earlier run.
+- **Equal tuning is unchanged.** Every method keeps its stage-0 configuration.
