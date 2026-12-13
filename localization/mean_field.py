@@ -288,7 +288,7 @@ def _directed_edges(ctx: Context):
 def message_passing_loglik(
     ctx: Context,
     prob_grid: tuple[float, ...] = (0.1, 0.3, 0.5, 0.7, 0.9),
-    n_start_times: int = 8,
+    n_start_times: int | None = 8,
     floor: float = 1e-4,
     status_only: bool = False,
 ) -> np.ndarray:
@@ -309,7 +309,7 @@ def message_passing_loglik(
     y = ob.observed_times.astype(int)
     infected = y < t_obs
     first = int(y[infected].min())
-    starts = np.unique(np.linspace(ctx.t_lo, max(first, ctx.t_lo), n_start_times).round().astype(int))
+    starts = _start_times(ctx, n_start_times)
     arrival = earliest_arrival(graph, ctx.t_lo, t_obs)
     possible = np.flatnonzero((graph.join <= first) & np.all(arrival[:, ob.observers[infected]] <= y[infected], axis=1))
     rows = np.arange(len(possible))
