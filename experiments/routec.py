@@ -122,7 +122,7 @@ def run_reference(name, count):
     shard, shards = map(int, os.environ.get("SHARD", "0/1").split("/"))
     folder = OUT / "stage0"
     folder.mkdir(parents=True, exist_ok=True)
-    with (folder / f"reference_{tag(name)}_{shard}of{shards}.jsonl").open("w") as h:
+    with (folder / f"reference_{tag(name)}_{shard}of{shards}{PART}.jsonl").open("w") as h:
         for i in range(shard, count, shards):
             ob, rate = draw(graph, horizon, SEED["reference"], i)
             ctx = est.build_context(graph, ob, lookback)
@@ -265,7 +265,9 @@ def stage0():
 
 # ---- Stage 1 (section 19.4; settings from stage 0 and section 19.8) ----------------------------
 SEED["test"] = 704
-NO_CEILING, N_NO_CEILING = ("CollegeMsg",), 200
+# Copenhagen joined the no-ceiling group in section 19.9: its exact posterior costs about 16,000 s per task.
+NO_CEILING, N_NO_CEILING = ("CollegeMsg", "Copenhagen"), 200
+PART = os.environ.get("PART", "")  # file-name suffix of a top-up run
 ANN_NETWORKS, N_ANN = ("Hospital", "Office", "HT2009"), 50
 N_RECHECK = 20
 
@@ -295,6 +297,20 @@ def sparse(values, keep):
     return {"i": idx.tolist(), "v": [float(f"{x:.6g}") for x in values[idx]]}
 
 
+def done(prefix, key):
+    """Keys of results that earlier runs already wrote (folder $PREVIOUS), so a top-up run skips them."""
+    keys = set()
+    folder = os.environ.get("PREVIOUS")
+    if folder:
+        for f in glob.glob(f"{folder}/**/{prefix}_*.jsonl", recursive=True):
+            for line in open(f):
+                try:
+                    keys.add(key(json.loads(line)))
+                except ValueError:
+                    pass  # a line cut off when a job hit its time limit
+    return keys
+
+
 def shard_of():
     return tuple(map(int, os.environ.get("SHARD", "0/1").split("/")))
 
@@ -311,11 +327,15 @@ def run_exact(name):
     tasks = [(i, r, "A") for i in range(n) for r in [*range(len(rates)), -1]]
     if particles == 1000:
         tasks += [(i, r, "B") for i in range(N_RECHECK) for r in range(len(rates))]
+    if name in NO_CEILING:
+        return
+    skip = done(f"exact_{tag(name)}", lambda row: (row["outbreak"], row["rate index"], row["run"]))
+    tasks = [t for t in tasks if t not in skip]
     shard, shards = shard_of()
     folder = OUT / "stage1"
     folder.mkdir(parents=True, exist_ok=True)
     cache = {}
-    with (folder / f"exact_{tag(name)}_{shard}of{shards}.jsonl").open("w") as h:
+    with (folder / f"exact_{tag(name)}_{shard}of{shards}{PART}.jsonl").open("w") as h:
         for i, r, run in tasks[shard::shards]:
             if i not in cache:
                 ob, rate, ctx = test_outbreak(graph, horizon, lookback, i)
@@ -350,13 +370,14 @@ def run_methods(name):
         return {"Distance center": est.distance_center(ctx), "Jordan center": est.jordan_center(ctx),
                 "LPSI": est.lpsi(ctx, alpha=tune["LPSI"]["alpha"])}
 
-    with (folder / f"methods_{tag(name)}_{shard}of{shards}.jsonl").open("w") as h:
+    with (folder / f"methods_{tag(name)}_{shard}of{shards}{PART}.jsonl").open("w") as h:
+        skip = done(f"methods_{tag(name)}", lambda row: (row["split"], row["outbreak"]))
         for i, ctx, source in validation(graph, horizon, lookback, N_VAL):
-            if i % shards == shard:
+            if i % shards == shard and ("validation", i) not in skip:
                 row = {"network": name, "split": "validation", "outbreak": i, "source": int(source),
                        "scores": {k: sparse(v, v > est.INFEASIBLE / 2) for k, v in scores(ctx).items()}}
                 h.write(json.dumps(row) + "\n")
-        for i in range(shard, st["test outbreaks"], shards):
+        for i in [i for i in range(st["test outbreaks"]) if ("test", i) not in skip][shard::shards]:
             ob, rate, ctx = test_outbreak(graph, horizon, lookback, i)
             probs, seconds = {}, {}
             for label, f in (("MF", mean_field_loglik), ("MP", message_passing_loglik)):
@@ -391,8 +412,9 @@ def run_bp(name):
     shard, shards = shard_of()
     folder = OUT / "stage1"
     folder.mkdir(parents=True, exist_ok=True)
-    with (folder / f"bp_{tag(name)}_{shard}of{shards}.jsonl").open("w") as h:
-        for i in range(shard, st["test outbreaks"], shards):
+    skip = done(f"bp_{tag(name)}", lambda row: row["outbreak"])
+    with (folder / f"bp_{tag(name)}_{shard}of{shards}{PART}.jsonl").open("w") as h:
+        for i in [i for i in range(st["test outbreaks"]) if i not in skip][shard::shards]:
             ob, rate, ctx = test_outbreak(graph, horizon, lookback, i)
             start = time.time()
             score = bp_scores(ctx, prob_grid=PROBS, n_start_times=8, damping=st["tuning"]["BP"]["damping"])
@@ -411,13 +433,15 @@ def run_learned(name, method):
     graph, horizon, lookback = load(name)
     st = settings(name)
     c = st["tuning"][method]
+    if len(done(f"learned_{tag(name)}_{tag(method)}", lambda row: row["outbreak"])) >= st["test outbreaks"]:
+        return
     train = [est.build_context(graph, draw(graph, horizon, SEED["train"], i)[0], lookback) for i in range(N_TRAIN)]
     start = time.time()
     model = train_model(method, train, seed=0, epochs=c["epochs"], lr=c["lr"])
     trained = time.time() - start
     folder = OUT / "stage1"
     folder.mkdir(parents=True, exist_ok=True)
-    with (folder / f"learned_{tag(name)}_{tag(method)}.jsonl").open("w") as h:
+    with (folder / f"learned_{tag(name)}_{tag(method)}{PART}.jsonl").open("w") as h:
         for i in range(st["test outbreaks"]):
             ob, rate, ctx = test_outbreak(graph, horizon, lookback, i)
             logits = predict(method, model, ctx)
@@ -434,8 +458,9 @@ def run_annfore(name):
     shard, shards = shard_of()
     folder = OUT / "stage1"
     folder.mkdir(parents=True, exist_ok=True)
-    with (folder / f"annfore_{tag(name)}_{shard}of{shards}.jsonl").open("w") as h:
-        for i in range(shard, N_ANN, shards):
+    with (folder / f"annfore_{tag(name)}_{shard}of{shards}{PART}.jsonl").open("w") as h:
+        skip = done(f"annfore_{tag(name)}", lambda row: row["outbreak"])
+        for i in [i for i in range(N_ANN) if i not in skip][shard::shards]:
             ob, rate, _ = test_outbreak(graph, horizon, lookback, i)
             p, seconds = ann_source_probs(graph, ob, ob.t_start, rate, 1000, 1000, seed=i)
             h.write(json.dumps({"network": name, "outbreak": i, "source": int(ob.source), "seconds": seconds,
