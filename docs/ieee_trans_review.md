@@ -921,3 +921,33 @@ On 20 outbreaks per network (seed 701):
 Stage 0 (Monte Carlo, grid, power, tuning, horizons of the added networks) -> stage 1 (F1, F2, F4)
 -> stage 2 (F3, F5) -> stage 3 (F6, F7, scope network). Estimated 800-1,000 CPU-hours in total.
 Writing starts only after stage 3; every number in the paper comes from a summary file.
+
+### 19.7 Stage 0 result (run 49003315519)
+76 of 89 jobs finished; 13 hit the 6-hour limit (all CollegeMsg and Copenhagen reference jobs,
+BP tuning on Primary school, CollegeMsg and Copenhagen). Their partial files were kept: CollegeMsg
+11 of 20 reference outbreaks, Copenhagen 6 of 20; BP tuning on 30, 38 and 6 of the 50 outbreaks.
+Horizons set by rule for the added networks: HT2009 16 windows, Copenhagen 40.
+
+| Network | MC rule (MRR A-B, top-1 agree) | Grid rule (MRR default-fine, TV) | n by power rule | Stage 1 setting |
+|---|---|---|---|---|
+| Hospital | pass (-0.003, 19/20) | FAIL (+0.051, 0.13) | 200 | 300 particles, fine grid |
+| Primary school | pass (-0.004, 19/20) | FAIL (+0.043, 0.14) | 345 | 300, fine |
+| Office | pass (0.000, 20/20) | pass (+0.006, 0.07) | 226 | 300, default |
+| High school | FAIL (-0.026, 18/20) | FAIL (-0.111, 0.14) | 200 | 1000, fine |
+| Email-Eu | FAIL (+0.030, 18/20) | FAIL (-0.039, 0.12) | 328 | 1000, fine |
+| CollegeMsg (11) | FAIL (-0.081, 8/11) | FAIL (-0.086, 0.12) | 453 | 1000, fine |
+| HT2009 | pass (0.000, 19/20) | pass (0.000, 0.09) | 300 | 300, default |
+| Copenhagen (6) | FAIL (-0.001, 4/6) | FAIL (-0.235, 0.34) | 242 | 1000, fine |
+
+Reading: the 8 x 5 grid is not a safe approximation of the Bayes posterior when the true rate is
+continuous; on 6 of 8 networks the fine grid changes MRR by 0.04-0.24. This is itself a finding
+for the paper (it applies equally to MF: MF default vs fine differs by up to 0.29 on Copenhagen).
+The Monte Carlo rule must be re-checked at 1,000 particles on the four networks that failed.
+
+Tuning picks (validation MRR) are in outputs/routec/stage0_summary.json.
+
+**Budget problem, found by stage 0 and not by results.** At 1,000 particles on the fine grid, one
+exact posterior costs about 26,000 s on CollegeMsg (more than one 6-hour job), about 9,700 s on
+Copenhagen and 3,100 s on Email-Eu. Stage 1 would need about 3,300 CPU-hours for CollegeMsg
+alone and about 4,300 in total, against the 800-1,000 planned. A decision on CollegeMsg is
+recorded below before stage 1 runs.
