@@ -21,6 +21,7 @@ import itertools
 import json
 import math
 import os
+import re
 import sys
 import time
 from pathlib import Path
@@ -31,7 +32,7 @@ from scipy.special import logsumexp
 from experiments.benchmark_localization import CONTACTS, DATASETS, HOUR, PROJECT_ROOT, rank_of_source
 from localization import estimators as est
 from localization import exact_is
-from localization.spread import simulate_outbreak, spread
+from localization.spread import Outbreak, simulate_outbreak, spread
 from localization.temporal_graph import load_copenhagen_bt, load_netzschleuder_contacts
 
 PROBS = (0.1, 0.3, 0.5, 0.7, 0.9)
@@ -40,6 +41,7 @@ PARTICLES = 300
 NETWORKS = ("Hospital", "Primary school", "Office", "High school", "Email-Eu", "CollegeMsg", "HT2009", "Copenhagen")
 HORIZONS = tuple(range(4, 49, 2))
 SEED = {"reference": 701, "validation": 702, "train": 703}
+LEARNED = ("GCNSI", "Temporal GCN", "Arrival GNN", "Backtracking Network")
 N_VAL, N_VAL_BP, N_TRAIN = 100, 50, 1000
 # sd of 1/rank(exact) - 1/rank(MF) in the earlier pilot (outputs/pilot_two_axis), for the power rule
 EARLIER_SD = {"CollegeMsg": 0.309, "Email-Eu": 0.277, "High school": 0.202, "Hospital": 0.168,
@@ -49,7 +51,7 @@ CONFIGS = {
     "SME": [{"width": w, "simulations": m} for w in (0.15, 0.25, 0.5) for m in (100, 300)],
     "Simulation posterior": [{"candidates": c, "simulations": m} for c in (50, 100) for m in (100, 300)],
     "LPSI": [{"alpha": a} for a in (0.3, 0.5, 0.7, 0.9)],
-    **{g: [{"lr": lr, "epochs": e} for lr in (1e-3, 5e-3) for e in (15, 30)] for g in ("GCNSI", "Temporal GCN", "Arrival GNN")},
+    **{g: [{"lr": lr, "epochs": e} for lr in (1e-3, 5e-3) for e in (15, 30)] for g in ("GCNSI", "Temporal GCN", "Arrival GNN", "Backtracking Network")},
 }
 OUT = PROJECT_ROOT / "outputs" / "routec"
 
@@ -88,12 +90,13 @@ def load(name):
     return graph, horizon, 2 * horizon
 
 
-def draw(graph, horizon, seed, i):
-    """Outbreak i of a set: any-start, rate uniform on [0.1, 0.9], 10% observers; its own seed."""
+def draw(graph, horizon, seed, i, any_start=True, observers=0.1):
+    """Outbreak i of a set: any-start, rate uniform on [0.1, 0.9], 10% observers; its own seed.
+    Stage 2 also draws contact-start sets (F3) and full snapshots (observers=1.0, F5)."""
     for attempt in range(100):
         rng = np.random.default_rng([seed, i, attempt])
         rate = float(rng.uniform(0.1, 0.9))
-        ob = simulate_outbreak(graph, rng, rate, horizon, 0.1, any_start=True)
+        ob = simulate_outbreak(graph, rng, rate, horizon, observers, any_start=any_start)
         if ob is not None:
             return ob, rate
     raise RuntimeError(f"no outbreak: {graph.name} {seed} {i}")
@@ -167,7 +170,7 @@ def run_tune(name, method, k):
     folder = OUT / "stage0"
     folder.mkdir(parents=True, exist_ok=True)
     path = folder / f"tune_{tag(name)}_{tag(method)}_{k}.jsonl"
-    if method in ("GCNSI", "Temporal GCN", "Arrival GNN"):
+    if method in LEARNED:
         return tune_learned(graph, horizon, lookback, name, method, config, path)
     from localization.belief_propagation import bp_scores
 
@@ -273,6 +276,11 @@ NO_CEILING, N_NO_CEILING = ("CollegeMsg", "Copenhagen"), 200
 PART = os.environ.get("PART", "")  # file-name suffix of a top-up run
 ANN_NETWORKS, N_ANN = ("Hospital", "Office", "HT2009"), 50
 N_RECHECK = 20
+# Stage 1b and stage 2 (section 19.11)
+SEED.update({"contact test": 707, "snapshot test": 708, "snapshot train": 709})
+N_F3_SMALL, N_F3_LARGE = 200, 100
+N_BP_FINE, N_SNAPSHOT = {"Hospital": 200, "Primary school": 100}, 200
+SEEDS = (0, 1, 2, 3, 4)
 
 
 def settings(name):
@@ -282,7 +290,20 @@ def settings(name):
     if name in NO_CEILING:
         st["test outbreaks"] = N_NO_CEILING
     st["tuning"] = {m: v["config"] for m, v in s0["tuning"].items()}
+    if "Backtracking Network" not in st["tuning"]:  # tuned in stage 1b by the stage-0 rule (section 19.11)
+        st["tuning"]["Backtracking Network"] = tuned_pick(name, "Backtracking Network")
     return st
+
+
+def tuned_pick(name, method):
+    """The stage-0 rule: highest validation MRR, ties to the earlier configuration."""
+    configs = CONFIGS[method]
+    rows = [json.loads(l) for f in glob.glob(str(OUT / "**" / f"tune_{tag(name)}_{tag(method)}_*.jsonl"), recursive=True)
+            for l in open(f) if l.strip()]
+    scored = {k: float(np.mean([1 / r["rank"] for r in rows if r["config"] == k])) for k in {r["config"] for r in rows}}
+    if not scored:
+        return None
+    return configs[max(scored, key=lambda k: (scored[k], -k))]
 
 
 def grid(st):
@@ -300,12 +321,18 @@ def sparse(values, keep):
     return {"i": idx.tolist(), "v": [float(f"{x:.6g}") for x in values[idx]]}
 
 
+def result_files(folder, prefix):
+    """Files named prefix, then an optional shard (_3of8) and run suffix (-r2), then .jsonl."""
+    pattern = re.compile(re.escape(prefix) + r"(_\d+of\d+)?(-r\d+)?\.jsonl")
+    return [f for f in glob.glob(f"{folder}/{prefix}*.jsonl", recursive=True) if pattern.fullmatch(Path(f).name)]
+
+
 def done(prefix, key):
     """Keys of results that earlier runs already wrote (folder $PREVIOUS), so a top-up run skips them."""
     keys = set()
     folder = os.environ.get("PREVIOUS")
     if folder:
-        for f in glob.glob(f"{folder}/**/{prefix}_*.jsonl", recursive=True):
+        for f in result_files(f"{folder}/**", prefix):
             for line in open(f):
                 try:
                     keys.add(key(json.loads(line)))
@@ -427,8 +454,10 @@ def run_bp(name):
             print(name, "BP", i, round(time.time() - start), flush=True)
 
 
-def run_learned(name, method):
-    """Train at the tuned configuration on the stage-0 training outbreaks; softmax of the logits on test."""
+def run_learned(name, method, seed=0, prior="any"):
+    """Train at the tuned configuration; softmax of the logits on the test outbreaks.
+    seed: training seed (section 19.11 uses 0-4). prior "contact": trained on contact-start
+    outbreaks and tested on a contact-start set (matched) and on the stage-1 test set (shifted), F3."""
     import torch
     from localization.learned import predict, train_model
 
@@ -436,21 +465,163 @@ def run_learned(name, method):
     graph, horizon, lookback = load(name)
     st = settings(name)
     c = st["tuning"][method]
-    if len(done(f"learned_{tag(name)}_{tag(method)}", lambda row: row["outbreak"])) >= st["test outbreaks"]:
+    if prior == "any":
+        stem = f"learned_{tag(name)}_{tag(method)}" + ("" if seed == 0 else f"_s{seed}")
+    else:
+        stem = f"f3_{tag(name)}_{tag(method)}_s{seed}"
+    tests = [("test", i) for i in range(st["test outbreaks"])]
+    if prior == "contact":
+        tests = [("matched", i) for i in range(n_f3(name))] + [("shifted", i) for i in range(st["test outbreaks"])]
+    if len(done(stem, lambda row: (row.get("set", "test"), row["outbreak"]))) >= len(tests):
         return
-    train = [est.build_context(graph, draw(graph, horizon, SEED["train"], i)[0], lookback) for i in range(N_TRAIN)]
+    train = [est.build_context(graph, draw(graph, horizon, SEED["train"], i, any_start=prior == "any")[0], lookback)
+             for i in range(N_TRAIN)]
     start = time.time()
-    model = train_model(method, train, seed=0, epochs=c["epochs"], lr=c["lr"])
+    model = train_model(method, train, seed=seed, epochs=c["epochs"], lr=c["lr"])
     trained = time.time() - start
     folder = OUT / "stage1"
     folder.mkdir(parents=True, exist_ok=True)
-    with (folder / f"learned_{tag(name)}_{tag(method)}{PART}.jsonl").open("w") as h:
-        for i in range(st["test outbreaks"]):
-            ob, rate, ctx = test_outbreak(graph, horizon, lookback, i)
+    with (folder / f"{stem}{PART}.jsonl").open("w") as h:
+        for split, i in tests:
+            if split == "matched":
+                ob = draw(graph, horizon, SEED["contact test"], i, any_start=False)[0]
+                ctx = est.build_context(graph, ob, lookback)
+            else:
+                ob, rate, ctx = test_outbreak(graph, horizon, lookback, i)
             logits = predict(method, model, ctx)
             p = np.exp(logits - logsumexp(logits))
-            h.write(json.dumps({"network": name, "method": method, "outbreak": i, "source": int(ob.source),
+            h.write(json.dumps({"network": name, "method": method, "seed": seed, "set": split, "outbreak": i,
+                                "source": int(ob.source), "seconds training": trained, "prob": sparse(p, p > 1e-12)}) + "\n")
+            h.flush()
+    print(name, method, seed, prior, "done", flush=True)
+
+
+def n_f3(name):
+    return N_F3_SMALL if name in ("Hospital", "Primary school", "Office", "HT2009") else N_F3_LARGE
+
+
+def run_exact_contact(name):
+    """F3: exact posterior (uniform prior over everyone present) on the contact-start test set."""
+    from localization.mean_field import _start_times, mean_field_loglik
+
+    graph, horizon, lookback = load(name)
+    st = settings(name)
+    n_start, rates = grid(st)
+    tasks = [(i, r) for i in range(n_f3(name)) for r in range(len(rates))]
+    skip = done(f"exactcs_{tag(name)}", lambda row: (row["outbreak"], row["rate index"]))
+    tasks = [t for t in tasks if t not in skip]
+    shard, shards = shard_of()
+    folder = OUT / "stage1"
+    folder.mkdir(parents=True, exist_ok=True)
+    cache = {}
+    with (folder / f"exactcs_{tag(name)}_{shard}of{shards}{PART}.jsonl").open("w") as h:
+        for i, r in tasks[shard::shards]:
+            if i not in cache:
+                ob = draw(graph, horizon, SEED["contact test"], i, any_start=False)[0]
+                ctx = est.build_context(graph, ob, lookback)
+                mf = mean_field_loglik(ctx, prob_grid=rates, n_start_times=n_start)
+                cache = {i: (ob, ctx, np.flatnonzero(np.isfinite(mf).any(axis=0)))}
+            ob, ctx, cands = cache[i]
+            rng = np.random.default_rng([710, i, r + 1])
+            starts = _start_times(ctx, n_start)
+            counts = exact_is.contact_counts(graph, int(starts.min()), ob.t_observe)
+            start = time.time()
+            lse = [float(logsumexp([exact_is.log_likelihood(graph, ob, int(s), int(t), rates[r], st["particles"], rng, counts)[0]
+                                    for t in starts])) for s in cands]
+            h.write(json.dumps({"network": name, "outbreak": i, "rate index": r, "run": "A", "source": int(ob.source),
+                                "cands": cands.tolist(), "lse": lse, "seconds": time.time() - start}) + "\n")
+            h.flush()
+            print(name, "exact contact", i, r, round(time.time() - start, 1), flush=True)
+
+
+def run_bp_fine(name):
+    """Gap 1 (section 19.11): BP on the fine grid, first N_BP_FINE test outbreaks."""
+    from localization.belief_propagation import bp_scores
+
+    graph, horizon, lookback = load(name)
+    st = settings(name)
+    shard, shards = shard_of()
+    folder = OUT / "stage1"
+    folder.mkdir(parents=True, exist_ok=True)
+    skip = done(f"bpfine_{tag(name)}", lambda row: row["outbreak"])
+    with (folder / f"bpfine_{tag(name)}_{shard}of{shards}{PART}.jsonl").open("w") as h:
+        for i in [i for i in range(min(N_BP_FINE[name], st["test outbreaks"])) if i not in skip][shard::shards]:
+            ob, rate, ctx = test_outbreak(graph, horizon, lookback, i)
+            start = time.time()
+            score = bp_scores(ctx, prob_grid=FINE, n_start_times=None, damping=st["tuning"]["BP"]["damping"])
+            h.write(json.dumps({"network": name, "outbreak": i, "source": int(ob.source), "seconds": time.time() - start,
+                                "score": sparse(score, score > est.INFEASIBLE / 2)}) + "\n")
+            h.flush()
+            print(name, "BP fine", i, round(time.time() - start), flush=True)
+
+
+def snapshot(graph, horizon, seed, i):
+    """F5 (Brack et al.'s observation model): everyone's state at t_observe, not when; start known.
+    Infected people get the placeholder time t_observe - 1, which every method below reads as status only."""
+    ob, rate = draw(graph, horizon, seed, i, observers=1.0)
+    times = np.where(ob.observed_times < ob.t_observe, ob.t_observe - 1, ob.t_observe)
+    return Outbreak(ob.source, ob.t_start, ob.t_observe, ob.observers, times), rate
+
+
+def run_snapshot(name):
+    """F5 model-based and score methods: MF, MP and BP status-only at the known start (fine rates),
+    distance center, Jordan center, LPSI. The lookback equals the horizon, so t_lo is the start."""
+    from localization.belief_propagation import bp_scores
+    from localization.mean_field import mean_field_loglik, message_passing_loglik
+
+    graph, horizon, _ = load(name)
+    st = settings(name)
+    shard, shards = shard_of()
+    folder = OUT / "stage1"
+    folder.mkdir(parents=True, exist_ok=True)
+    skip = done(f"snapshot_{tag(name)}", lambda row: row["outbreak"])
+    with (folder / f"snapshot_{tag(name)}_{shard}of{shards}{PART}.jsonl").open("w") as h:
+        for i in [i for i in range(N_SNAPSHOT) if i not in skip][shard::shards]:
+            ob, rate = snapshot(graph, horizon, SEED["snapshot test"], i)
+            ctx = est.build_context(graph, ob, horizon)
+            scores, seconds = {}, {}
+            for label, f in (("MF", mean_field_loglik), ("MP", message_passing_loglik)):
+                start = time.time()
+                scores[label] = posterior(f(ctx, prob_grid=FINE, n_start_times=1, status_only=True))[1]
+                seconds[label] = time.time() - start
+            start = time.time()
+            scores["BP"] = bp_scores(ctx, prob_grid=FINE, n_start_times=1, damping=st["tuning"]["BP"]["damping"], status_only=True)
+            seconds["BP"] = time.time() - start
+            scores["Distance center"] = est.distance_center(ctx)
+            scores["Jordan center"] = est.jordan_center(ctx)
+            scores["LPSI"] = est.lpsi(ctx, alpha=st["tuning"]["LPSI"]["alpha"])
+            h.write(json.dumps({"network": name, "outbreak": i, "source": int(ob.source), "rate": rate, "seconds": seconds,
+                                "scores": {k: sparse(v, v > est.INFEASIBLE / 2) for k, v in scores.items()}}) + "\n")
+            h.flush()
+            print(name, "snapshot", i, flush=True)
+
+
+def run_snapshot_learned(name, method, seed):
+    """F5 learned methods: trained on snapshot outbreaks (tuned stage-0 configuration), tested on the F5 set."""
+    import torch
+    from localization.learned import predict, train_model
+
+    torch.set_num_threads(2)
+    graph, horizon, _ = load(name)
+    c = settings(name)["tuning"][method]
+    stem = f"snaplearned_{tag(name)}_{tag(method)}_s{seed}"
+    if len(done(stem, lambda row: row["outbreak"])) >= N_SNAPSHOT:
+        return
+    train = [est.build_context(graph, snapshot(graph, horizon, SEED["snapshot train"], i)[0], horizon) for i in range(N_TRAIN)]
+    start = time.time()
+    model = train_model(method, train, seed=seed, epochs=c["epochs"], lr=c["lr"])
+    trained = time.time() - start
+    folder = OUT / "stage1"
+    folder.mkdir(parents=True, exist_ok=True)
+    with (folder / f"{stem}{PART}.jsonl").open("w") as h:
+        for i in range(N_SNAPSHOT):
+            ob, _ = snapshot(graph, horizon, SEED["snapshot test"], i)
+            logits = predict(method, model, est.build_context(graph, ob, horizon))
+            p = np.exp(logits - logsumexp(logits))
+            h.write(json.dumps({"network": name, "method": method, "seed": seed, "outbreak": i, "source": int(ob.source),
                                 "seconds training": trained, "prob": sparse(p, p > 1e-12)}) + "\n")
+            h.flush()
+    print(name, method, seed, "snapshot done", flush=True)
 
 
 def run_annfore(name):
@@ -479,7 +650,7 @@ TEMPERATURES = np.logspace(-2, 3, 101)
 
 def read_rows(prefix):
     """Rows of every stage-1 file with this prefix: earlier runs first, cut-off lines skipped."""
-    files = sorted(glob.glob(str(OUT / "stage1" / f"{prefix}_*.jsonl")), key=lambda f: ("-r" in Path(f).name, f))
+    files = sorted(result_files(str(OUT / "stage1"), prefix), key=lambda f: ("-r" in Path(f).name, f))
     rows = []
     for f in files:
         for line in open(f):
@@ -778,6 +949,18 @@ if __name__ == "__main__":
         run_learned(sys.argv[2], sys.argv[3])
     elif mode == "annfore":
         run_annfore(sys.argv[2])
+    elif mode == "learned-seed":
+        run_learned(sys.argv[2], sys.argv[3], seed=int(sys.argv[4]))
+    elif mode == "f3-learned":
+        run_learned(sys.argv[2], sys.argv[3], seed=int(sys.argv[4]), prior="contact")
+    elif mode == "f3-exact":
+        run_exact_contact(sys.argv[2])
+    elif mode == "bp-fine":
+        run_bp_fine(sys.argv[2])
+    elif mode == "snapshot":
+        run_snapshot(sys.argv[2])
+    elif mode == "snapshot-learned":
+        run_snapshot_learned(sys.argv[2], sys.argv[3], int(sys.argv[4]))
     elif mode == "summary":
         stage1()
     else:
