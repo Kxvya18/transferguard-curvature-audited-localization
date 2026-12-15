@@ -1024,3 +1024,64 @@ Decisions, fixed before any results were seen:
 - **No-ceiling networks** (CollegeMsg, Copenhagen) report each method's paired MRR difference against MF.
 - **Grid effect.** For MF and MP, the main grid's RR minus the other grid's RR, paired.
 - **Outputs:** `outputs/routec/stage1_summary.json` and per-outbreak `outputs/routec/stage1_metrics.csv.gz`.
+
+### 19.11 Stage 1b (fairness fixes) and stage 2 (F3, F5): settings and rules, fixed before they run (2026-12-15)
+
+These fix five gaps a referee would find in stage 1. All runs are in `.github/workflows/routec_stage2.yml`. Unless stated, the statistics are those of section 19.10. None of these results had been seen when this section was written.
+
+**Gap 1: BP was on a coarser grid.** BP now also runs on the fine grid (all start windows × rates 0.1 to 0.9):
+- Hospital: the first 200 test outbreaks.
+- Primary school: the first 100 test outbreaks, because the fine grid costs about 2.7 CPU-hours per outbreak there.
+
+These are the two ceiling networks where section 19.3 chose the fine grid and the cost is affordable. On those outbreaks, BP on the fine grid replaces BP on the default grid in F1. On High school and Email-Eu, BP stays on the default grid, and the paper also reports MF and MP on the default grid so that the comparison is like for like there. The paper states this as a limitation.
+
+**Gap 2: GNNs had one training seed.** Each learned model is trained with seeds 0 to 4 at its tuned configuration, on the same training outbreaks. Seed 0 is the stage-1 run.
+- The main result for a learned method is the mean over the 5 seeds of each per-outbreak metric, which is the expected performance of one trained model. Paired tests use this mean.
+- The spread is reported as the standard deviation across seeds of the network-level MRR.
+
+**Gap 3: the Backtracking Network was missing.** BN (Ru et al., AAAI 2023) is in `localization/learned.py`, built from the two open re-implementations: Sterchi et al. (arXiv 2512.20657, eq. 15–16) and Brack et al. (arXiv 2611.23175, section IV-G).
+- Every static edge carries an activity vector, and the edge state starts as that vector.
+- Each of L layers updates edges, e ← ReLU(W1 [e ‖ h_sender]), then nodes, h ← ReLU(W2 h) + the sum of incoming e.
+- A linear readout gives one score per node, followed by a softmax over nodes and a cross-entropy loss.
+- L = 5, hidden size 128, no dropout, as in Brack et al. The original paper could not be read, because its publisher page blocks automated access.
+
+Adapted to our observation model:
+- Node inputs are the same six features the other models get, since our observers are sparse and timed rather than a full snapshot.
+- The activity vector has 8 time bins over the lookback, as in the Temporal GCN.
+- BN uses the same training loop as the other GNNs (AdamW, one outbreak per step) and the same tuning grid: learning rate {1e-3, 5e-3} × epochs {15, 30}, with the 15-epoch setting evaluated inside the 30-epoch run. Tuning is on the 100 validation outbreaks, and the setting is picked by the stage-0 rule. Then 5 seeds, as for gap 2.
+
+**Gap 4: our own baseline implementations.** `docs/baseline_fidelity.md` lists, for each method:
+- the source paper;
+- what our implementation matches;
+- every deviation and the reason for it;
+- whether the original code was used (sib for BP, the annfore package).
+
+**Gap 5: model match** is addressed in stage 3 (F6) and is not part of this run.
+
+**F3, prior artifact.** Each learned method (the 3 GNNs and BN, 5 seeds each) is also trained on 1,000 contact-start outbreaks: seed 703, where the source has a contact at the start. It is then tested on two sets:
+- matched: a contact-start test set, seed 707, with 200 outbreaks on Hospital, Primary school, Office and HT2009, and 100 on High school and Email-Eu, for cost;
+- shifted: the stage-1 any-start test set.
+
+Exact, with its uniform prior over everyone present, runs on the matched set with the network's stage-1 grid and particle count.
+
+The test statistic is D = drop(X) − drop(exact), where drop = MRR(matched) − MRR(shifted). Written out, D = [mean over matched of (RR_X − RR_exact)] − [mean over shifted of (RR_X − RR_exact)]. Each bracket is paired. The two brackets come from independent sets, so the standard error is sqrt(se_matched² + se_shifted²), with Welch degrees of freedom.
+
+"X exploits the simulator's source prior" holds if D > 0 with Holm correction at 0.05 across (learned method × ceiling network), on at least 4 of the 6 ceiling networks (19.9).
+
+**F5, bridge to Brack et al.'s observation model.** Each network gets 200 test outbreaks (seed 708) and 1,000 training outbreaks (seed 709).
+- Same SI model, any-start, rate drawn from U[0.1, 0.9].
+- Everyone's state (infected or not) is seen at t_observe, not when they were infected.
+- The start time is known; the rate is not.
+
+Methods:
+- MF, MP and BP in status-only form at the known start, over rates 0.1 to 0.9;
+- distance center, Jordan center and LPSI;
+- the 4 learned methods, retrained on snapshot outbreaks at their stage-0 configuration, 5 seeds each.
+
+SME and the simulation posterior are left out, because their published form compares simulated and reported times.
+
+Exact is not used as a reference in F5. The guided filter conditions on reported times, and a snapshot version would need its own unbiasedness check (17.1). So F5 reports rankings only, which is the claim F5 makes.
+
+"The ranking changes between observation models" holds if some pair of methods has 95% paired MRR intervals that both exclude 0 and have opposite signs in stage 1 versus F5, on at least 4 of the 8 networks (19.4). Otherwise "the ranking carries over". Learned methods use the seed-mean metrics.
+
+**Also in this run:** the Email-Eu exact tasks left over from stage 1 (4 jobs).
