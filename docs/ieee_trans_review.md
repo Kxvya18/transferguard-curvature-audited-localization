@@ -1085,3 +1085,9 @@ Exact is not used as a reference in F5. The guided filter conditions on reported
 "The ranking changes between observation models" holds if some pair of methods has 95% paired MRR intervals that both exclude 0 and have opposite signs in stage 1 versus F5, on at least 4 of the 8 networks (19.4). Otherwise "the ranking carries over". Learned methods use the seed-mean metrics.
 
 **Also in this run:** the Email-Eu exact tasks left over from stage 1 (4 jobs).
+
+### 19.12 Summary details for stage 1b and stage 2, fixed before either summary runs
+
+- **F1 entries.** Each learned method's F1 entry is its 5-seed mean (19.11). Its spread across seeds is reported as "seed spread". On Hospital and Primary school, the F1 entry "BP" is BP on the fine grid over its outbreaks. "BP default grid" is reported beside it.
+- **F5 entries.** The stage-1 side of F5 uses the same entries as F1: MF and MP on the network's main grid, and BP as above. The snapshot side ranks each method by its own score.
+- **Two summary modes.** `summary` writes stage 1 (`stage1_summary.json`, `stage1_metrics.csv.gz`). `summary2` writes F3 and F5 (`stage2_summary.json`).
