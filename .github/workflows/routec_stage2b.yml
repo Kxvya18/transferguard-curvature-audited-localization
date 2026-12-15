@@ -1,0 +1,92 @@
+# Route C stage 2, F5: SME on the snapshot set (docs/ieee_trans_review.md section 19.11, correction). Runs when this file changes.
+name: routec-stage2b
+on:
+  workflow_dispatch:
+  push:
+    branches: [revision/ojcs-reviews]
+    paths: [.github/workflows/routec_stage2b.yml]
+permissions:
+  contents: write
+  actions: read
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: snapsme-hospital, ann: false, cmd: "{ SHARD=0/4 python -W ignore -m experiments.routec snapshot-sme 'Hospital' & SHARD=1/4 python -W ignore -m experiments.routec snapshot-sme 'Hospital' & SHARD=2/4 python -W ignore -m experiments.routec snapshot-sme 'Hospital' & SHARD=3/4 python -W ignore -m experiments.routec snapshot-sme 'Hospital' & wait; }"}
+          - {name: snapsme-primary, ann: false, cmd: "{ SHARD=0/4 python -W ignore -m experiments.routec snapshot-sme 'Primary school' & SHARD=1/4 python -W ignore -m experiments.routec snapshot-sme 'Primary school' & SHARD=2/4 python -W ignore -m experiments.routec snapshot-sme 'Primary school' & SHARD=3/4 python -W ignore -m experiments.routec snapshot-sme 'Primary school' & wait; }"}
+          - {name: snapsme-office, ann: false, cmd: "{ SHARD=0/4 python -W ignore -m experiments.routec snapshot-sme 'Office' & SHARD=1/4 python -W ignore -m experiments.routec snapshot-sme 'Office' & SHARD=2/4 python -W ignore -m experiments.routec snapshot-sme 'Office' & SHARD=3/4 python -W ignore -m experiments.routec snapshot-sme 'Office' & wait; }"}
+          - {name: snapsme-highschool, ann: false, cmd: "{ SHARD=0/4 python -W ignore -m experiments.routec snapshot-sme 'High school' & SHARD=1/4 python -W ignore -m experiments.routec snapshot-sme 'High school' & SHARD=2/4 python -W ignore -m experiments.routec snapshot-sme 'High school' & SHARD=3/4 python -W ignore -m experiments.routec snapshot-sme 'High school' & wait; }"}
+          - {name: snapsme-emaileu, ann: false, cmd: "{ SHARD=0/4 python -W ignore -m experiments.routec snapshot-sme 'Email-Eu' & SHARD=1/4 python -W ignore -m experiments.routec snapshot-sme 'Email-Eu' & SHARD=2/4 python -W ignore -m experiments.routec snapshot-sme 'Email-Eu' & SHARD=3/4 python -W ignore -m experiments.routec snapshot-sme 'Email-Eu' & wait; }"}
+          - {name: snapsme-collegemsg, ann: false, cmd: "{ SHARD=0/4 python -W ignore -m experiments.routec snapshot-sme 'CollegeMsg' & SHARD=1/4 python -W ignore -m experiments.routec snapshot-sme 'CollegeMsg' & SHARD=2/4 python -W ignore -m experiments.routec snapshot-sme 'CollegeMsg' & SHARD=3/4 python -W ignore -m experiments.routec snapshot-sme 'CollegeMsg' & wait; }"}
+          - {name: snapsme-ht2009, ann: false, cmd: "{ SHARD=0/4 python -W ignore -m experiments.routec snapshot-sme 'HT2009' & SHARD=1/4 python -W ignore -m experiments.routec snapshot-sme 'HT2009' & SHARD=2/4 python -W ignore -m experiments.routec snapshot-sme 'HT2009' & SHARD=3/4 python -W ignore -m experiments.routec snapshot-sme 'HT2009' & wait; }"}
+          - {name: snapsme-copenhagen, ann: false, cmd: "{ SHARD=0/4 python -W ignore -m experiments.routec snapshot-sme 'Copenhagen' & SHARD=1/4 python -W ignore -m experiments.routec snapshot-sme 'Copenhagen' & SHARD=2/4 python -W ignore -m experiments.routec snapshot-sme 'Copenhagen' & SHARD=3/4 python -W ignore -m experiments.routec snapshot-sme 'Copenhagen' & wait; }"}
+    env:
+      OMP_NUM_THREADS: "1"
+      OPENBLAS_NUM_THREADS: "1"
+      MKL_NUM_THREADS: "1"
+      PREVIOUS: previous
+      PART: "-r5"
+      EARLIER_RUNS: "49076619837 49139747695 49344195662"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - if: ${{ !matrix.ann }}
+        run: |
+          pip install numpy scipy networkx
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install "git+https://github.com/sibyl-team/sib.git@5b762da"
+      - if: ${{ matrix.ann }}
+        run: |
+          pip install "numpy>=2" scipy networkx pandas
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install "git+https://github.com/ocadni/annfore.git@ee39c69160b4445ea477e378a7876cf0e786767b"
+      - name: Data
+        run: |
+          mkdir -p data/raw/temporal data/raw/sociopatterns
+          for f in CollegeMsg.txt.gz email-Eu-core-temporal.txt.gz; do curl -sSfL "https://snap.stanford.edu/data/$f" -o "data/raw/temporal/$f"; done
+          for n in sp_hospital sp_office sp_primary_school; do curl -sSfL "https://networks.skewed.de/net/$n/files/$n.csv.zip" -o "data/raw/sociopatterns/$n.csv.zip"; done
+          curl -sSfL "https://networks.skewed.de/net/sp_high_school_new/files/2012.csv.zip" -o data/raw/sociopatterns/sp_high_school_2012.csv.zip
+          curl -sSfL "https://networks.skewed.de/net/sp_hypertext/files/contacts.csv.zip" -o data/raw/sociopatterns/sp_hypertext.csv.zip
+          curl -sSfL "https://networks.skewed.de/net/copenhagen/files/bt.csv.zip" -o data/raw/sociopatterns/copenhagen_bt.csv.zip
+      - name: Earlier results
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: mkdir -p previous; for r in $EARLIER_RUNS; do gh run download $r -R ${{ github.repository }} -D previous/$r -p 'exact-*' -p 'methods-*' -p 'bp-*' -p 'annfore-*' -p 'learned-*' || true; done; find previous -name '*.jsonl' | wc -l
+      - run: |
+          set -o pipefail
+          ${{ matrix.cmd }} 2>&1 | tee run.log
+          if grep -q "Traceback" run.log; then echo "a process crashed"; exit 1; fi
+          n=$( (find outputs/routec/stage1 -name '*.jsonl' 2>/dev/null || true) | wc -l); echo "result files: $n"; test "$n" -gt 0
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.name }}
+          retention-days: 90
+          path: |
+            outputs/routec/stage1/*.jsonl
+            run.log
+  collect:
+    needs: [run]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: for r in 49076619837 49139747695 49344195662; do gh run download $r -R ${{ github.repository }} -D dl/earlier/$r -p 'exact-*' -p 'methods-*' -p 'bp-*' -p 'annfore-*' -p 'learned-*' || true; done
+      - uses: actions/download-artifact@v4
+        with:
+          path: dl
+      - run: |
+          mkdir -p stage1 && find dl -name '*.jsonl' -size +0 -exec cp -n {} stage1/ \;
+          ls stage1 | wc -l; tar czf stage1.tar.gz stage1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: stage2b-all
+          retention-days: 90
+          path: stage1.tar.gz
