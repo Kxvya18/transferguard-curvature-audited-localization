@@ -11,6 +11,13 @@ learned localizers and the most favourable setting for them.
 - Arrival GNN (the proposed model): a residual GCN whose inputs add, for every
   node, how well "this node started it" explains the observers along
   time-respecting paths (see `arrival_features`).
+- Backtracking Network (Ru et al., AAAI 2023), as specified by the two open re-implementations
+  (Sterchi et al., arXiv 2512.20657, eq. 15-16; Brack et al., arXiv 2611.23175, section IV-G):
+  every static edge carries a vector of when it was active; L layers alternate an edge update
+  e <- ReLU(W1 [e || h_neighbour]) and a node update h <- ReLU(W2 h) + sum of incoming e; a
+  linear readout and a softmax over nodes. Five layers, hidden size 128, no dropout (Brack et al.).
+  Our observations are sparse and timed, so node inputs are the same six features the other
+  models get, and the activity vector has one entry per time bin (8 bins over the lookback).
 """
 
 from __future__ import annotations
@@ -150,10 +157,46 @@ class ArrivalGNN(nn.Module):
         return self.out(torch.cat([own, h], dim=-1)).squeeze(-1)
 
 
+def _backtracking_inputs(ctx: Context):
+    """Directed static edges (u -> v, both ways), each edge's activity per time bin, node features."""
+    n = ctx.graph.n_nodes
+    pairs = np.asarray(list(ctx.static.edges()), dtype=np.int64).reshape(-1, 2)
+    src = np.concatenate([pairs[:, 0], pairs[:, 1]])
+    dst = np.concatenate([pairs[:, 1], pairs[:, 0]])
+    key = {k: e for e, k in enumerate((src * n + dst).tolist())}
+    bins = time_bins(ctx)
+    active = np.zeros((len(src), 8), dtype=np.float32)
+    for b, (start, end) in enumerate(bins):
+        for t in range(start, end):
+            c = ctx.graph.windows[t].reshape(-1, 2)
+            for u, v in c.tolist():
+                for k in (u * n + v, v * n + u):
+                    if k in key:
+                        active[key[k], b] = 1.0
+    return torch.as_tensor(src), torch.as_tensor(dst), torch.as_tensor(active), node_features(ctx)
+
+
+class BacktrackingNetwork(nn.Module):
+    def __init__(self, in_dim: int = 6, edge_dim: int = 8, hidden: int = 128, layers: int = 5):
+        super().__init__()
+        self.embed = nn.Linear(in_dim, hidden)  # "first linearly projected" (Sterchi et al.)
+        self.edge = nn.ModuleList(nn.Linear((edge_dim if l == 0 else hidden) + hidden, hidden) for l in range(layers))
+        self.node = nn.ModuleList(nn.Linear(hidden, hidden) for _ in range(layers))
+        self.out = nn.Linear(hidden, 1)
+
+    def forward(self, src, dst, active, x):
+        h, e = self.embed(x), active
+        for edge, node in zip(self.edge, self.node):
+            e = torch.relu(edge(torch.cat([e, h[src]], dim=-1)))  # edge (u -> v) reads its sender u
+            h = torch.relu(node(h)) + torch.zeros_like(h).index_add_(0, dst, e)
+        return self.out(h).squeeze(-1)
+
+
 MODELS = {
     "GCNSI": (GCNSI, _gcnsi_inputs),
     "Temporal GCN": (TemporalGCN, _temporal_inputs),
     "Arrival GNN": (ArrivalGNN, _arrival_inputs),
+    "Backtracking Network": (BacktrackingNetwork, _backtracking_inputs),
 }
 
 
