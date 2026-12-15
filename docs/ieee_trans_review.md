@@ -1078,7 +1078,7 @@ Methods:
 - distance center, Jordan center and LPSI;
 - the 4 learned methods, retrained on snapshot outbreaks at their stage-0 configuration, 5 seeds each.
 
-SME and the simulation posterior are left out, because their published form compares simulated and reported times.
+The simulation posterior is left out, because it compares simulated and reported times. SME is included. *Correction made before any F5 result was seen:* an earlier draft of this section left SME out too, but SME's published form (Antulov-Fantulin et al., 2015) uses only who is infected, so it is a snapshot method. In F5 its candidates are screened by distance center, because with every report time equal, the stage-1 time-of-arrival screen is flat. SME runs in `routec_stage2b.yml`.
 
 Exact is not used as a reference in F5. The guided filter conditions on reported times, and a snapshot version would need its own unbiasedness check (17.1). So F5 reports rankings only, which is the claim F5 makes.
 
