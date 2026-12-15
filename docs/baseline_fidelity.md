@@ -19,7 +19,7 @@ Facts about our code are read from the files named in each section. Facts about 
 
 | Method | Code | Our wrapper | Deviation |
 |---|---|---|---|
-| BP (Altarelli et al., 2014) | `sib`, commit 5b762da | `localization/belief_propagation.py` | The start and rate are unknown, so BP runs on a (start, rate) grid and the terms are combined by their Bethe log-likelihood. Damping is tuned over {0.5, 0.7, 0.8, 0.9}. The grid is the default 8 × 5 everywhere, plus the fine grid on Hospital and Primary school (19.11). |
+| BP (Altarelli et al., 2014) | `sib`, commit 5b762da | `localization/belief_propagation.py` | The start and rate are unknown, so BP runs on a (start, rate) grid. Each cell's score is its Bethe log-likelihood plus the log of each person's seed marginal, and the cells are combined by log-sum-exp. Damping is tuned over {0.5, 0.7, 0.8, 0.9}. The grid is the default 8 × 5 everywhere, plus the fine grid on Hospital and Primary school (19.11). |
 | annfore (Biazzo et al., 2022) | `annfore`, commit ee39c69 | `localization/ann_biazzo.py` | It is told the true start and rate, and is compared only with exact told. Setting: 1,000 β steps × 1,000 samples, checked against exact enumeration on tiny graphs (`outputs/ann_comparison`). It is not tuned on our validation set, because one outbreak takes 1,500–13,000 s (19.8). |
 
 ## Methods implemented by us from the papers
