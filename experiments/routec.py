@@ -720,9 +720,9 @@ def metrics(prob, score, source):
             "set size": size, "covered": float(covered), "top5 mass": float(np.sort(prob)[-5:].sum())}
 
 
-def exact_posteriors(name, n):
+def exact_posteriors(name, n, prefix="exact"):
     """Exact posterior per test outbreak from the (outbreak, rate) tasks; 'told' uses the true start and rate."""
-    rows = first(read_rows(f"exact_{tag(name)}"), lambda r: (r["outbreak"], r["rate index"], r["run"]))
+    rows = first(read_rows(f"{prefix}_{tag(name)}"), lambda r: (r["outbreak"], r["rate index"], r["run"]))
     n_rates = len(grid(settings(name))[1])
     out = {"A": {}, "B": {}, "told": {}}
     for i in sorted({k[0] for k in rows}):
@@ -779,18 +779,47 @@ def network_metrics(name):
         for k, sp in r["scores"].items():
             s = dense(sp, n, est.INFEASIBLE)
             put(k, i, softmax(s, temps[k]), s, r["source"])
+    fine = first(read_rows(f"bpfine_{tag(name)}"), lambda r: r["outbreak"])
     for r in first(read_rows(f"bp_{tag(name)}"), lambda r: r["outbreak"]).values():
         if r["outbreak"] < st["test outbreaks"]:
             s = dense(r["score"], n, est.INFEASIBLE)
-            put("BP", r["outbreak"], softmax(s), s, r["source"], r["seconds"])
-    for method in ("GCNSI", "Temporal GCN", "Arrival GNN"):
-        for r in first(read_rows(f"learned_{tag(name)}_{tag(method)}"), lambda r: r["outbreak"]).values():
-            p = dense(r["prob"], n)
-            put(method, r["outbreak"], p, p, r["source"])
+            put("BP default grid" if fine else "BP", r["outbreak"], softmax(s), s, r["source"], r["seconds"])
+    for r in fine.values():  # gap 1 (19.11): on these outbreaks BP on the fine grid is the F1 entry
+        s = dense(r["score"], n, est.INFEASIBLE)
+        put("BP", r["outbreak"], softmax(s), s, r["source"], r["seconds"])
+    spread = {}
+    for method in LEARNED:
+        by_seed = {}
+        for k in SEEDS:
+            stem = f"learned_{tag(name)}_{tag(method)}" + ("" if k == 0 else f"_s{k}")
+            rows = first(read_rows(stem), lambda r: r["outbreak"])
+            by_seed[k] = {i: metrics(dense(r["prob"], n), dense(r["prob"], n), r["source"])
+                          for i, r in rows.items() if i < st["test outbreaks"]}
+        mean, sd = seed_mean(by_seed)
+        if mean:
+            per[method] = mean
+            spread[method] = sd
     for r in first(read_rows(f"annfore_{tag(name)}"), lambda r: r["outbreak"]).values():
         p = dense(r["prob"], n)
         put("annfore told", r["outbreak"], p, p, r["source"], r["seconds"])
-    return per, temps
+    return per, temps, spread
+
+
+AVERAGED = ("rr", "top1", "top5", "logloss", "set size", "covered", "top5 mass")
+
+
+def seed_mean(by_seed):
+    """Gap 2 (19.11): per outbreak, the mean over training seeds of each metric (outbreaks every
+    non-empty seed has); and the sd across seeds of the network-level MRR."""
+    seeds = [d for d in by_seed.values() if d]
+    if not seeds:
+        return {}, None
+    shared = set.intersection(*(set(d) for d in seeds))
+    mean = {i: {**{k: float(np.mean([d[i][k] for d in seeds])) for k in AVERAGED}, "seconds": None, "seeds": len(seeds)}
+            for i in sorted(shared)}
+    mrr = [np.mean([d[i]["rr"] for i in shared]) for d in seeds]
+    return mean, {"seeds": len(seeds), "MRR per seed": [float(m) for m in mrr],
+                  "sd": float(np.std(mrr, ddof=1)) if len(mrr) > 1 else None}
 
 
 def paired(a, b, key):
@@ -864,18 +893,18 @@ def stage1():
     s0 = json.loads((OUT / "stage0_summary.json").read_text())
     nets, csv = {}, ["network,method,outbreak,rr,top1,top5,logloss,set_size,covered,top5_mass,seconds"]
     for name in NETWORKS:
-        per, temps = network_metrics(name)
+        per, temps, spread = network_metrics(name)
         for method, d in per.items():
             for i, m in sorted(d.items()):
                 csv.append(",".join(map(str, [name, method, i, m["rr"], m["top1"], m["top5"], m["logloss"], m["set size"],
                                               m["covered"], m["top5 mass"], "" if m["seconds"] is None else round(m["seconds"], 2)])))
-        nets[name] = {"per": per, "temperatures": temps}
+        nets[name] = {"per": per, "temperatures": temps, "seed spread": spread}
         print(name, {k: len(v) for k, v in per.items()}, flush=True)
     result = {"networks": {}, "rules": "docs/ieee_trans_review.md sections 19.4, 19.8, 19.9, 19.10"}
     ceiling = []
     for name, d in nets.items():
         per = d["per"]
-        net = {"temperatures": d["temperatures"], "methods": {}}
+        net = {"temperatures": d["temperatures"], "seed spread": d["seed spread"], "methods": {}}
         for method, m in per.items():
             v = list(m.values())
             k = int(sum(x["covered"] for x in v))
@@ -957,6 +986,101 @@ def stage1():
     print(json.dumps({k: v for k, v in result.items() if k != "networks"}, indent=1))
 
 
+def welch(a, b):
+    """mean(a) - mean(b) for independent samples: estimate, 95% interval, two-sided p (Welch)."""
+    from scipy import stats
+
+    a, b = np.asarray(a, float), np.asarray(b, float)
+    va, vb = a.var(ddof=1) / len(a), b.var(ddof=1) / len(b)
+    d, se = float(a.mean() - b.mean()), float(np.sqrt(va + vb))
+    df = (va + vb) ** 2 / (va ** 2 / (len(a) - 1) + vb ** 2 / (len(b) - 1)) if se > 0 else 1.0
+    q = stats.t.ppf(0.975, df)
+    p = float(2 * stats.t.sf(abs(d) / se, df)) if se > 0 else (1.0 if d == 0 else 0.0)
+    return {"estimate": d, "ci": [d - q * se, d + q * se], "p two-sided": p, "n matched": len(a), "n shifted": len(b)}
+
+
+def stage2():
+    """F3 (prior artifact) and F5 (snapshot bridge), rules in section 19.11; needs stage1_summary's inputs."""
+    result = {"rules": "docs/ieee_trans_review.md section 19.11", "F3": {}, "F5": {}}
+    stage1_rr = {}
+    for name in NETWORKS:
+        graph, horizon, _ = load(name)
+        n = graph.n_nodes
+        st = settings(name)
+        per, _, _ = network_metrics(name)
+        stage1_rr[name] = {m: {i: x["rr"] for i, x in d.items()} for m, d in per.items()}
+        # F3
+        if name not in NO_CEILING and "Exact" in per:
+            matched_exact = {i: metrics(p, score, src)["rr"]
+                             for i, ((p, score), src, _) in exact_posteriors(name, n, "exactcs")["A"].items()}
+            shifted_exact = stage1_rr[name]["Exact"]
+            net = {"exact": {"matched MRR": float(np.mean(list(matched_exact.values()))) if matched_exact else None,
+                             "shifted MRR": float(np.mean(list(shifted_exact.values()))), "n matched": len(matched_exact)}}
+            for method in LEARNED:
+                by_set = {"matched": {}, "shifted": {}}
+                for k in SEEDS:
+                    for r in first(read_rows(f"f3_{tag(name)}_{tag(method)}_s{k}"), lambda r: (r["set"], r["outbreak"])).values():
+                        p = dense(r["prob"], n)
+                        by_set[r["set"]].setdefault(k, {})[r["outbreak"]] = metrics(p, p, r["source"])
+                mm, _ = seed_mean(by_set["matched"])
+                ms, _ = seed_mean(by_set["shifted"])
+                gm = [mm[i]["rr"] - matched_exact[i] for i in mm if i in matched_exact]
+                gs = [ms[i]["rr"] - shifted_exact[i] for i in ms if i in shifted_exact]
+                if len(gm) > 1 and len(gs) > 1:
+                    net[method] = {"matched MRR": float(np.mean([x["rr"] for x in mm.values()])),
+                                   "shifted MRR": float(np.mean([x["rr"] for x in ms.values()])),
+                                   "D = drop(X) - drop(exact)": welch(gm, gs)}
+            result["F3"][name] = net
+        # F5
+        snap = {}
+        for r in first(read_rows(f"snapshot_{tag(name)}"), lambda r: r["outbreak"]).values():
+            for m, sp in r["scores"].items():
+                snap.setdefault(m, {})[r["outbreak"]] = rank_of_source(dense(sp, n, est.INFEASIBLE), r["source"]) ** -1.0
+        for r in first(read_rows(f"snapsme_{tag(name)}"), lambda r: r["outbreak"]).values():
+            snap.setdefault("SME", {})[r["outbreak"]] = rank_of_source(dense(r["score"], n, est.INFEASIBLE), r["source"]) ** -1.0
+        for method in LEARNED:
+            by_seed = {}
+            for k in SEEDS:
+                rows = first(read_rows(f"snaplearned_{tag(name)}_{tag(method)}_s{k}"), lambda r: r["outbreak"])
+                by_seed[k] = {i: metrics(dense(r["prob"], n), dense(r["prob"], n), r["source"]) for i, r in rows.items()}
+            mean, sd = seed_mean(by_seed)
+            if mean:
+                snap[method] = {i: x["rr"] for i, x in mean.items()}
+        methods = sorted(set(snap) & set(stage1_rr[name]))
+        pairs = {}
+        for a, b in itertools.combinations(methods, 2):
+            t = paired({i: {"x": v} for i, v in stage1_rr[name][a].items()}, {i: {"x": v} for i, v in stage1_rr[name][b].items()}, "x")
+            f = paired({i: {"x": v} for i, v in snap[a].items()}, {i: {"x": v} for i, v in snap[b].items()}, "x")
+            flip = bool("ci" in t and "ci" in f and (t["ci"][0] > 0 and f["ci"][1] < 0 or t["ci"][1] < 0 and f["ci"][0] > 0))
+            pairs[f"{a} vs {b}"] = {"stage 1": t, "snapshot": f, "flips": flip}
+        result["F5"][name] = {"snapshot MRR": {m: mean_ci(list(v.values())) for m, v in snap.items()},
+                              "stage-1 MRR": {m: mean_ci(list(stage1_rr[name][m].values())) for m in methods}, "pairs": pairs}
+        print(name, "stage 2 done", flush=True)
+    # F3 claims: Holm across (learned method x ceiling network), at least ceil(5/8 of the ceiling networks)
+    keys = [(n, m) for n, d in result["F3"].items() for m in LEARNED if m in d]
+    ps = [result["F3"][n][m]["D = drop(X) - drop(exact)"]["p two-sided"] for n, m in keys]
+    for (n, m), r in zip(keys, holm(ps, 0.05)):
+        d = result["F3"][n][m]["D = drop(X) - drop(exact)"]
+        d["exploits prior (Holm)"] = bool(r and d["estimate"] > 0)
+    n_ceiling = len(result["F3"])
+    need = math.ceil(5 / 8 * n_ceiling)
+    result["F3 claims"] = {m: {"networks": [n for n in result["F3"] if m in result["F3"][n]
+                                            and result["F3"][n][m]["D = drop(X) - drop(exact)"]["exploits prior (Holm)"]],
+                               "needed": need} for m in LEARNED}
+    for m, c in result["F3 claims"].items():
+        c["claim"] = len(c["networks"]) >= need
+    # F5 claim: some pair flips on at least 4 of the 8 networks
+    flips = {}
+    for n, d in result["F5"].items():
+        for pair, v in d["pairs"].items():
+            if v["flips"]:
+                flips.setdefault(pair, []).append(n)
+    result["F5 claim"] = {"flipping pairs": flips, "needed": 4,
+                          "ranking changes": any(len(v) >= 4 for v in flips.values())}
+    (OUT / "stage2_summary.json").write_text(json.dumps(result, indent=1))
+    print(json.dumps({k: v for k, v in result.items() if k not in ("F3", "F5")}, indent=1))
+
+
 if __name__ == "__main__":
     mode = sys.argv[1]
     if mode == "reference":
@@ -989,5 +1113,7 @@ if __name__ == "__main__":
         run_snapshot_learned(sys.argv[2], sys.argv[3], int(sys.argv[4]))
     elif mode == "summary":
         stage1()
+    elif mode == "summary2":
+        stage2()
     else:
         stage0()
