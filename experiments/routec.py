@@ -596,6 +596,30 @@ def run_snapshot(name):
             print(name, "snapshot", i, flush=True)
 
 
+def run_snapshot_sme(name):
+    """F5: SME (Antulov-Fantulin et al. 2015) is a snapshot method in its published form, so it is in F5.
+    Its candidates are screened by distance center: with every report time equal, the time-of-arrival
+    screen of stage 1 is flat (section 19.11, correction)."""
+    graph, horizon, _ = load(name)
+    c = settings(name)["tuning"]["SME"]
+    shard, shards = shard_of()
+    folder = OUT / "stage1"
+    folder.mkdir(parents=True, exist_ok=True)
+    skip = done(f"snapsme_{tag(name)}", lambda row: row["outbreak"])
+    with (folder / f"snapsme_{tag(name)}_{shard}of{shards}{PART}.jsonl").open("w") as h:
+        for i in [i for i in range(N_SNAPSHOT) if i not in skip][shard::shards]:
+            ob, rate = snapshot(graph, horizon, SEED["snapshot test"], i)
+            ctx = est.build_context(graph, ob, horizon)
+            start = time.time()
+            post = est.sme_posterior(ctx, np.random.default_rng([11, i]), est.distance_center(ctx),
+                                     n_simulations=c["simulations"], width=c["width"])
+            h.write(json.dumps({"network": name, "outbreak": i, "source": int(ob.source), "seconds": time.time() - start,
+                                "score": sparse(post.score, post.score > est.INFEASIBLE / 2),
+                                "prob": sparse(post.probability, post.probability > 1e-12)}) + "\n")
+            h.flush()
+            print(name, "snapshot SME", i, flush=True)
+
+
 def run_snapshot_learned(name, method, seed):
     """F5 learned methods: trained on snapshot outbreaks (tuned stage-0 configuration), tested on the F5 set."""
     import torch
@@ -959,6 +983,8 @@ if __name__ == "__main__":
         run_bp_fine(sys.argv[2])
     elif mode == "snapshot":
         run_snapshot(sys.argv[2])
+    elif mode == "snapshot-sme":
+        run_snapshot_sme(sys.argv[2])
     elif mode == "snapshot-learned":
         run_snapshot_learned(sys.argv[2], sys.argv[3], int(sys.argv[4]))
     elif mode == "summary":
