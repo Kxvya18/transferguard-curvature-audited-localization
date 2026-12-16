@@ -41,6 +41,7 @@ jobs:
       - run: |
           pip install numpy scipy networkx
           pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install "git+https://github.com/sibyl-team/sib.git@5b762da"
       - name: Data (waits up to 5 hours for a server that is down; cached once fetched)
         uses: actions/cache@v4
         with:
