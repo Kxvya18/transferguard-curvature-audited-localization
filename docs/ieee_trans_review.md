@@ -1106,3 +1106,66 @@ Some Email-Eu stage-1 tasks have hit the 6-hour job limit three times. Each task
 ### 19.14 Copenhagen fill-in (16 Dec 2026)
 
 The first summary had 192 of 200 Copenhagen test outbreaks for every non-learned method. Outbreaks 88, 93, 94, 97 and 160-163 never ran in any methods job, and no crash was logged. With those filled in, BP showed its own gap: outbreaks 59, 61, 62, 69 and 170-173. Neither gap depended on any result. Both were filled by `.github/workflows/routec_fill.yml` (runs 49762719553 and 49778773004), which reran only the outbreaks missing from the collected results, with unchanged code and settings. One job (outbreak 173) lost its runner and was rerun. Copenhagen now has 200 of 200 for every method. Copenhagen MRR moved by at most 0.009, and F1-F5 are unchanged.
+
+### 19.15 Stage 3: F6, F7 and the scope network, settings and rules fixed before anything runs (16 Dec 2026)
+
+Code: `experiments/routec3.py`; the extended exact filter is `localization/exact_general.py`. Stages 1 and 2 are not changed.
+
+**The exact reference under departures (refines 19.4 F6).** F6 compares every method with the Bayes posterior of the model that actually made the data. The localizers still assume plain SI with exact report times. Each departure has a known law, and the exact filter uses that law:
+- SIR: after each window in which an infected person is infectious, they recover with probability 0.2 (mean 5 windows).
+- Report delays: an infected observer reports D windows late, with D uniform on {0, 1, 2}. A report that would fall at or after the observation time reads "healthy".
+- Uneven rates: each person's transmission probability is p × f, with f lognormal (mean 1, sd of log f = 0.5), capped at 0.99.
+
+The filter draws each person's latent state (recovery, factor f) from the model and weights only the observed events. With no departure it is the stage-1 filter's algorithm.
+
+**Tiny unbiasedness check, run first.** It covers four conditions (none, SIR, uneven rates, report delays), with 100 tiny graphs each (`verify_mf_bound.random_graph`). For each graph:
+- one report vector is drawn from the model;
+- the filter is run 4,000 times with 1 particle and 2,000 times with 5 particles (to cover resampling);
+- the likelihood is estimated by brute force from 200,000 forward simulations;
+- z = (filter mean − brute force) / combined standard error.
+
+Pass: |z| ≤ 4.2 in every case (Bonferroni over 800 at 1%). Every F6 job waits for this check. A failure means a bug: nothing runs until it is fixed and the whole check passes again.
+
+**F6 conditions (seed 711, any-start, rate uniform on [0.1, 0.9]):**
+- observers 5%;
+- observers 20%;
+- SIR (10% observers);
+- report delays (10%);
+- uneven rates (10%).
+
+**F6 setup:**
+- Networks: Hospital, Primary school, Office, High school, Email-Eu, HT2009.
+- Outbreaks: 100 per network and condition, 50 on Email-Eu (for cost).
+- High school has no ceiling, because it failed the stage-1 Monte Carlo re-check. It is reported against MF only.
+- The exact filter uses each network's stage-1 grid and particle count.
+- Candidates: MF's feasible set, which has the same support as the true model. Under report delays MF would drop true sources, so there the candidates are everyone who can reach every infected observer by its report time.
+
+**F6 Monte Carlo re-check.** A second exact run (B) covers the first 20 outbreaks (10 on Email-Eu) of the three conditions with latent states. It uses the same rule as stage 1: |MRR(A) − MRR(B)| ≤ 0.01 and the same top-1 person in at least 95% of the outbreaks. A cell that fails is reported without a ceiling.
+
+**F6 methods.** All run unchanged and unaware of the departure:
+- MF and MP on the stage-1 grid;
+- BP (sib) on the default grid with the tuned damping;
+- SME and the simulation posterior at their tuned settings;
+- distance center, Jordan center and LPSI, with their stage-1 temperatures;
+- GCNSI, Temporal GCN, Arrival GNN and Backtracking Network: the stage-1 seed-0 model, retrained identically on the clean training set. One seed only, for cost.
+- annfore is not run in F6.
+
+**F6 claims**, the same as F1/F2, with Holm across every (network, condition, method):
+- "X is near-optimal on N under C": TOST in [−0.03, 0.03] at 0.025.
+- "X differs from exact": two-sided test at 0.05.
+- "X is overconfident": coverage or top-5 mass, at 0.05.
+
+**F7 setup:**
+- Outbreaks: the first 100 stage-1 test outbreaks (50 on Email-Eu) on the five ceiling networks.
+- Checks: every 2 windows from the first report plus 1, and at the observation time (as in section 18).
+- At each check, the exact posterior (stage-1 filter, grid and particles) and MF are computed from the reports known so far.
+- A rule stops at the first check where its top 5 hold at least 90% of its posterior. Reaching that at the last check counts as a stop, as in 18.1. It is wrong if the source is not in its top 5 there.
+- Every check must be complete for an outbreak to count.
+
+**F7 claims, pooled over the five networks** (per-network counts reported):
+- "Exact stopping is reliable" only if the Clopper–Pearson upper end of its wrong-stop rate among its stops is at most 0.15.
+- "MF stops wrongly more often" only if the paired t-interval of (MF wrong stop − exact wrong stop) over outbreaks lies above 0.
+
+**Scope network.** SNAP wiki-talk-temporal, restricted to its 20,000 most active people, in day windows. A probe job first measures cost: horizon by the stage-0 rule, then seconds per outbreak for drawing, context, MF, MP and SME at 1% and 10% observers. The scope run's settings (observer fraction, outbreak counts, which GNNs) are fixed in 19.16 from the probe's costs only, before any localization result on this network is computed. The probe computes no rank.
+
+**Real-data proxy.** `experiments/real_cascades.py` results are reported as they stand, with the limits from 19.5. Nothing new is run.
