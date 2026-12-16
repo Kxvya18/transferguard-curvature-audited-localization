@@ -45,6 +45,8 @@ jobs:
           for a in $ARTIFACTS; do gh api "repos/${{ github.repository }}/actions/artifacts/$a/zip" > dl/$a.zip; unzip -o -q dl/$a.zip -d dl/$a; tar xzf dl/$a/stage1.tar.gz -C dl/$a; cp -n dl/$a/stage1/*.jsonl outputs/routec/stage1/; done
           gh run download 49724096345 -R ${{ github.repository }} -D dl/chunks || true
           find dl/chunks -name '*.jsonl' -size +0 -exec cp -n {} outputs/routec/stage1/ \;
+          gh run download 49762719553 -R ${{ github.repository }} -D dl/fill || true
+          find dl/fill -name '*.jsonl' -size +0 -exec cp -n {} outputs/routec/stage1/ \;
           ls outputs/routec/stage1 | wc -l
       - name: What is missing
         run: |
