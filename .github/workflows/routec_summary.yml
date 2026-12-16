@@ -1,0 +1,74 @@
+# Route C stage-1 and stage-2 summaries (docs/ieee_trans_review.md sections 19.10-19.12). Runs when this file changes.
+name: routec-summary
+on:
+  workflow_dispatch:
+  push:
+    branches: [revision/ojcs-reviews]
+    paths: [.github/workflows/routec_summary.yml]
+permissions:
+  contents: write
+  actions: read
+jobs:
+  summary:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    env:
+      OMP_NUM_THREADS: "1"
+      ARTIFACTS: "16914302390 16880289379"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: |
+          pip install numpy scipy networkx
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - name: Data
+        run: |
+          mkdir -p data/raw/temporal data/raw/sociopatterns
+          for f in CollegeMsg.txt.gz email-Eu-core-temporal.txt.gz; do curl -sSfL "https://snap.stanford.edu/data/$f" -o "data/raw/temporal/$f"; done
+          for n in sp_hospital sp_office sp_primary_school; do curl -sSfL "https://networks.skewed.de/net/$n/files/$n.csv.zip" -o "data/raw/sociopatterns/$n.csv.zip"; done
+          curl -sSfL "https://networks.skewed.de/net/sp_high_school_new/files/2012.csv.zip" -o data/raw/sociopatterns/sp_high_school_2012.csv.zip
+          curl -sSfL "https://networks.skewed.de/net/sp_hypertext/files/contacts.csv.zip" -o data/raw/sociopatterns/sp_hypertext.csv.zip
+          curl -sSfL "https://networks.skewed.de/net/copenhagen/files/bt.csv.zip" -o data/raw/sociopatterns/copenhagen_bt.csv.zip
+      - name: Results
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p outputs/routec/stage1 dl
+          for a in $ARTIFACTS; do gh api "repos/${{ github.repository }}/actions/artifacts/$a/zip" > dl/$a.zip; unzip -o -q dl/$a.zip -d dl/$a; tar xzf dl/$a/stage1.tar.gz -C dl/$a; cp -n dl/$a/stage1/*.jsonl outputs/routec/stage1/; done
+          ls outputs/routec/stage1 | wc -l
+      - name: What is missing
+        run: |
+          python -W ignore - <<'PY'
+          import json, glob, collections
+          from experiments.routec import NETWORKS, NO_CEILING, settings, grid, read_rows, first, tag, n_f3, N_RECHECK
+          for name in NETWORKS:
+              if name in NO_CEILING:
+                  continue
+              st = settings(name); rates = len(grid(st)[1])
+              for prefix, n, runs in (("exact", st["test outbreaks"], ["A"]), ("exactcs", n_f3(name), ["A"])):
+                  rows = first(read_rows(f"{prefix}_{tag(name)}"), lambda r: (r["outbreak"], r["rate index"], r["run"]))
+                  full = [i for i in range(n) if all((i, r, "A") in rows for r in range(rates))]
+                  missing = [i for i in range(n) if i not in full]
+                  print(name, prefix, "complete outbreaks", len(full), "of", n, "missing", missing[:40])
+          PY
+      - run: python -W ignore -m experiments.routec summary 2>&1 | tee summary1.log
+      - run: python -W ignore -m experiments.routec summary2 2>&1 | tee summary2.log
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: routec-summaries
+          retention-days: 90
+          path: |
+            outputs/routec/stage1_summary.json
+            outputs/routec/stage1_metrics.csv.gz
+            outputs/routec/stage2_summary.json
+            summary1.log
+            summary2.log
+      - run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add outputs/routec/stage1_summary.json outputs/routec/stage1_metrics.csv.gz outputs/routec/stage2_summary.json
+          git commit -m "Route C stage-1 and stage-2 summaries (sections 19.10-19.12)" -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
+          git pull --rebase origin revision/ojcs-reviews && git push origin HEAD:revision/ojcs-reviews
