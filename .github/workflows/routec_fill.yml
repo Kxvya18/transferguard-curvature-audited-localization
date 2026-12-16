@@ -1,4 +1,4 @@
-# Route C: Copenhagen outbreaks 88, 93, 94, 97, 160-163 never ran in the methods jobs (no crash logged).
+# Route C: Copenhagen outbreaks the methods jobs (run -r7) and the BP jobs (run -r8) never ran (no crash logged).
 # This reruns only what the collected results lack; the summary must cover all 200 test outbreaks.
 # Runs when this file changes.
 name: routec-fill
@@ -18,20 +18,20 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {name: fill-copenhagen-0, cmd: "{ SHARD=0/8 python -W ignore -m experiments.routec methods Copenhagen; }"}
-          - {name: fill-copenhagen-1, cmd: "{ SHARD=1/8 python -W ignore -m experiments.routec methods Copenhagen; }"}
-          - {name: fill-copenhagen-2, cmd: "{ SHARD=2/8 python -W ignore -m experiments.routec methods Copenhagen; }"}
-          - {name: fill-copenhagen-3, cmd: "{ SHARD=3/8 python -W ignore -m experiments.routec methods Copenhagen; }"}
-          - {name: fill-copenhagen-4, cmd: "{ SHARD=4/8 python -W ignore -m experiments.routec methods Copenhagen; }"}
-          - {name: fill-copenhagen-5, cmd: "{ SHARD=5/8 python -W ignore -m experiments.routec methods Copenhagen; }"}
-          - {name: fill-copenhagen-6, cmd: "{ SHARD=6/8 python -W ignore -m experiments.routec methods Copenhagen; }"}
-          - {name: fill-copenhagen-7, cmd: "{ SHARD=7/8 python -W ignore -m experiments.routec methods Copenhagen; }"}
+          - {name: fill-copenhagen-0, cmd: "{ SHARD=0/8 python -W ignore -m experiments.routec bp Copenhagen; }"}
+          - {name: fill-copenhagen-1, cmd: "{ SHARD=1/8 python -W ignore -m experiments.routec bp Copenhagen; }"}
+          - {name: fill-copenhagen-2, cmd: "{ SHARD=2/8 python -W ignore -m experiments.routec bp Copenhagen; }"}
+          - {name: fill-copenhagen-3, cmd: "{ SHARD=3/8 python -W ignore -m experiments.routec bp Copenhagen; }"}
+          - {name: fill-copenhagen-4, cmd: "{ SHARD=4/8 python -W ignore -m experiments.routec bp Copenhagen; }"}
+          - {name: fill-copenhagen-5, cmd: "{ SHARD=5/8 python -W ignore -m experiments.routec bp Copenhagen; }"}
+          - {name: fill-copenhagen-6, cmd: "{ SHARD=6/8 python -W ignore -m experiments.routec bp Copenhagen; }"}
+          - {name: fill-copenhagen-7, cmd: "{ SHARD=7/8 python -W ignore -m experiments.routec bp Copenhagen; }"}
     env:
       OMP_NUM_THREADS: "1"
       OPENBLAS_NUM_THREADS: "1"
       MKL_NUM_THREADS: "1"
       PREVIOUS: previous
-      PART: "-r7"
+      PART: "-r8"
       NEED_SP: "true"
     steps:
       - uses: actions/checkout@v4
@@ -65,9 +65,9 @@ jobs:
           find previous -name '*.jsonl' | wc -l
           python -W ignore - <<'PY2'
           from experiments.routec import done, settings, tag
-          skip = done(f"methods_{tag('Copenhagen')}", lambda r: (r["split"], r["outbreak"]))
+          skip = done(f"bp_{tag('Copenhagen')}", lambda r: r["outbreak"])
           n = settings('Copenhagen')["test outbreaks"]
-          print("missing test outbreaks:", [i for i in range(n) if ("test", i) not in skip])
+          print("missing test outbreaks:", [i for i in range(n) if i not in skip])
           PY2
       - run: |
           set -o pipefail
