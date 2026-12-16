@@ -1,0 +1,248 @@
+# Route C stage 3 (rules: docs/ieee_trans_review.md section 19.15): tiny unbiasedness check first,
+# then F6 (robustness against the exact posterior of the true model) and F7 (sequential use); scope probe.
+# Runs when this file changes.
+name: routec-stage3
+on:
+  workflow_dispatch:
+  push:
+    branches: [revision/ojcs-reviews]
+    paths: [.github/workflows/routec_stage3.yml]
+permissions:
+  contents: read
+  actions: read
+env:
+  OMP_NUM_THREADS: "1"
+  OPENBLAS_NUM_THREADS: "1"
+  MKL_NUM_THREADS: "1"
+jobs:
+  tiny:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        condition: ["none", "SIR", "uneven rates", "report delays"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install numpy scipy networkx
+      - run: |
+          set -o pipefail
+          python -W ignore -m experiments.routec3 tiny "${{ matrix.condition }}" 100 2>&1 | tee run.log
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tiny-${{ strategy.job-index }}
+          retention-days: 90
+          path: |
+            outputs/routec/stage3/*.jsonl
+            run.log
+  gate:
+    needs: tiny
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install numpy scipy networkx
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: tiny-*
+          path: outputs/routec/stage3/tiny
+      - run: python -W ignore -m experiments.routec3 tiny-gate
+  run:
+    needs: gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: f6-exact-emaileu-0, sib: false, torch: false, cmd: "{ SHARD=0/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & SHARD=1/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & SHARD=2/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & SHARD=3/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & wait; }"}
+          - {name: f6-exact-emaileu-1, sib: false, torch: false, cmd: "{ SHARD=4/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & SHARD=5/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & SHARD=6/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & SHARD=7/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & wait; }"}
+          - {name: f6-exact-emaileu-2, sib: false, torch: false, cmd: "{ SHARD=8/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & SHARD=9/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & SHARD=10/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & SHARD=11/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & wait; }"}
+          - {name: f6-exact-emaileu-3, sib: false, torch: false, cmd: "{ SHARD=12/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & SHARD=13/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & SHARD=14/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & SHARD=15/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & wait; }"}
+          - {name: f6-exact-emaileu-4, sib: false, torch: false, cmd: "{ SHARD=16/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & SHARD=17/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & SHARD=18/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & SHARD=19/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & wait; }"}
+          - {name: f6-exact-emaileu-5, sib: false, torch: false, cmd: "{ SHARD=20/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & SHARD=21/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & SHARD=22/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & SHARD=23/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & wait; }"}
+          - {name: f6-exact-emaileu-6, sib: false, torch: false, cmd: "{ SHARD=24/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & SHARD=25/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & SHARD=26/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & SHARD=27/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & wait; }"}
+          - {name: f6-exact-emaileu-7, sib: false, torch: false, cmd: "{ SHARD=28/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & SHARD=29/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & SHARD=30/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & SHARD=31/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & wait; }"}
+          - {name: f6-exact-emaileu-8, sib: false, torch: false, cmd: "{ SHARD=32/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & SHARD=33/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & SHARD=34/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & SHARD=35/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & wait; }"}
+          - {name: f6-exact-emaileu-9, sib: false, torch: false, cmd: "{ SHARD=36/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & SHARD=37/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & SHARD=38/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & SHARD=39/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & wait; }"}
+          - {name: f6-exact-emaileu-10, sib: false, torch: false, cmd: "{ SHARD=40/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & SHARD=41/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & SHARD=42/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & SHARD=43/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & wait; }"}
+          - {name: f6-exact-emaileu-11, sib: false, torch: false, cmd: "{ SHARD=44/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & SHARD=45/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & SHARD=46/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & SHARD=47/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & wait; }"}
+          - {name: f6-exact-emaileu-12, sib: false, torch: false, cmd: "{ SHARD=48/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & SHARD=49/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & SHARD=50/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & SHARD=51/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & wait; }"}
+          - {name: f6-exact-emaileu-13, sib: false, torch: false, cmd: "{ SHARD=52/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & SHARD=53/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & SHARD=54/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & SHARD=55/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & wait; }"}
+          - {name: f6-exact-emaileu-14, sib: false, torch: false, cmd: "{ SHARD=56/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & SHARD=57/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & SHARD=58/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & SHARD=59/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & wait; }"}
+          - {name: f6-exact-emaileu-15, sib: false, torch: false, cmd: "{ SHARD=60/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & SHARD=61/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & SHARD=62/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & SHARD=63/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & wait; }"}
+          - {name: f6-exact-emaileu-16, sib: false, torch: false, cmd: "{ SHARD=64/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & SHARD=65/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & SHARD=66/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & SHARD=67/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & wait; }"}
+          - {name: f6-exact-emaileu-17, sib: false, torch: false, cmd: "{ SHARD=68/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & SHARD=69/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & SHARD=70/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & SHARD=71/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & wait; }"}
+          - {name: f6-exact-emaileu-18, sib: false, torch: false, cmd: "{ SHARD=72/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & SHARD=73/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & SHARD=74/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & SHARD=75/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & wait; }"}
+          - {name: f6-exact-emaileu-19, sib: false, torch: false, cmd: "{ SHARD=76/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & SHARD=77/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & SHARD=78/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & SHARD=79/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & wait; }"}
+          - {name: f6-exact-emaileu-20, sib: false, torch: false, cmd: "{ SHARD=80/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & SHARD=81/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & SHARD=82/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & SHARD=83/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & wait; }"}
+          - {name: f6-exact-emaileu-21, sib: false, torch: false, cmd: "{ SHARD=84/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & SHARD=85/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & SHARD=86/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & SHARD=87/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & wait; }"}
+          - {name: f6-exact-emaileu-22, sib: false, torch: false, cmd: "{ SHARD=88/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & SHARD=89/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & SHARD=90/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & SHARD=91/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & wait; }"}
+          - {name: f6-exact-emaileu-23, sib: false, torch: false, cmd: "{ SHARD=92/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & SHARD=93/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & SHARD=94/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & SHARD=95/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & wait; }"}
+          - {name: f6-exact-emaileu-24, sib: false, torch: false, cmd: "{ SHARD=96/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & SHARD=97/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & SHARD=98/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & SHARD=99/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & wait; }"}
+          - {name: f6-exact-emaileu-25, sib: false, torch: false, cmd: "{ SHARD=100/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & SHARD=101/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & SHARD=102/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & SHARD=103/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & wait; }"}
+          - {name: f6-exact-emaileu-26, sib: false, torch: false, cmd: "{ SHARD=104/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & SHARD=105/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & SHARD=106/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & SHARD=107/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & wait; }"}
+          - {name: f6-exact-emaileu-27, sib: false, torch: false, cmd: "{ SHARD=108/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & SHARD=109/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & SHARD=110/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & SHARD=111/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & wait; }"}
+          - {name: f6-exact-emaileu-28, sib: false, torch: false, cmd: "{ SHARD=112/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & SHARD=113/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & SHARD=114/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & SHARD=115/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & wait; }"}
+          - {name: f6-exact-emaileu-29, sib: false, torch: false, cmd: "{ SHARD=116/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & SHARD=117/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & SHARD=118/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & SHARD=119/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & wait; }"}
+          - {name: f6-exact-emaileu-30, sib: false, torch: false, cmd: "{ SHARD=120/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & SHARD=121/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & SHARD=122/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & SHARD=123/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & wait; }"}
+          - {name: f6-exact-emaileu-31, sib: false, torch: false, cmd: "{ SHARD=124/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & SHARD=125/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & SHARD=126/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & SHARD=127/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & wait; }"}
+          - {name: f6-exact-emaileu-32, sib: false, torch: false, cmd: "{ SHARD=128/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & SHARD=129/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & SHARD=130/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & SHARD=131/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & wait; }"}
+          - {name: f6-exact-emaileu-33, sib: false, torch: false, cmd: "{ SHARD=132/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & SHARD=133/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & SHARD=134/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & SHARD=135/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & wait; }"}
+          - {name: f6-exact-emaileu-34, sib: false, torch: false, cmd: "{ SHARD=136/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & SHARD=137/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & SHARD=138/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & SHARD=139/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & wait; }"}
+          - {name: f6-exact-emaileu-35, sib: false, torch: false, cmd: "{ SHARD=140/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & SHARD=141/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & SHARD=142/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & SHARD=143/144 python -W ignore -m experiments.routec3 f6-exact 'Email-Eu' & wait; }"}
+          - {name: f7-emaileu-0, sib: false, torch: false, cmd: "{ SHARD=0/48 python -W ignore -m experiments.routec3 f7 'Email-Eu' & SHARD=1/48 python -W ignore -m experiments.routec3 f7 'Email-Eu' & SHARD=2/48 python -W ignore -m experiments.routec3 f7 'Email-Eu' & SHARD=3/48 python -W ignore -m experiments.routec3 f7 'Email-Eu' & wait; }"}
+          - {name: f7-emaileu-1, sib: false, torch: false, cmd: "{ SHARD=4/48 python -W ignore -m experiments.routec3 f7 'Email-Eu' & SHARD=5/48 python -W ignore -m experiments.routec3 f7 'Email-Eu' & SHARD=6/48 python -W ignore -m experiments.routec3 f7 'Email-Eu' & SHARD=7/48 python -W ignore -m experiments.routec3 f7 'Email-Eu' & wait; }"}
+          - {name: f7-emaileu-2, sib: false, torch: false, cmd: "{ SHARD=8/48 python -W ignore -m experiments.routec3 f7 'Email-Eu' & SHARD=9/48 python -W ignore -m experiments.routec3 f7 'Email-Eu' & SHARD=10/48 python -W ignore -m experiments.routec3 f7 'Email-Eu' & SHARD=11/48 python -W ignore -m experiments.routec3 f7 'Email-Eu' & wait; }"}
+          - {name: f7-emaileu-3, sib: false, torch: false, cmd: "{ SHARD=12/48 python -W ignore -m experiments.routec3 f7 'Email-Eu' & SHARD=13/48 python -W ignore -m experiments.routec3 f7 'Email-Eu' & SHARD=14/48 python -W ignore -m experiments.routec3 f7 'Email-Eu' & SHARD=15/48 python -W ignore -m experiments.routec3 f7 'Email-Eu' & wait; }"}
+          - {name: f7-emaileu-4, sib: false, torch: false, cmd: "{ SHARD=16/48 python -W ignore -m experiments.routec3 f7 'Email-Eu' & SHARD=17/48 python -W ignore -m experiments.routec3 f7 'Email-Eu' & SHARD=18/48 python -W ignore -m experiments.routec3 f7 'Email-Eu' & SHARD=19/48 python -W ignore -m experiments.routec3 f7 'Email-Eu' & wait; }"}
+          - {name: f7-emaileu-5, sib: false, torch: false, cmd: "{ SHARD=20/48 python -W ignore -m experiments.routec3 f7 'Email-Eu' & SHARD=21/48 python -W ignore -m experiments.routec3 f7 'Email-Eu' & SHARD=22/48 python -W ignore -m experiments.routec3 f7 'Email-Eu' & SHARD=23/48 python -W ignore -m experiments.routec3 f7 'Email-Eu' & wait; }"}
+          - {name: f7-emaileu-6, sib: false, torch: false, cmd: "{ SHARD=24/48 python -W ignore -m experiments.routec3 f7 'Email-Eu' & SHARD=25/48 python -W ignore -m experiments.routec3 f7 'Email-Eu' & SHARD=26/48 python -W ignore -m experiments.routec3 f7 'Email-Eu' & SHARD=27/48 python -W ignore -m experiments.routec3 f7 'Email-Eu' & wait; }"}
+          - {name: f7-emaileu-7, sib: false, torch: false, cmd: "{ SHARD=28/48 python -W ignore -m experiments.routec3 f7 'Email-Eu' & SHARD=29/48 python -W ignore -m experiments.routec3 f7 'Email-Eu' & SHARD=30/48 python -W ignore -m experiments.routec3 f7 'Email-Eu' & SHARD=31/48 python -W ignore -m experiments.routec3 f7 'Email-Eu' & wait; }"}
+          - {name: f7-emaileu-8, sib: false, torch: false, cmd: "{ SHARD=32/48 python -W ignore -m experiments.routec3 f7 'Email-Eu' & SHARD=33/48 python -W ignore -m experiments.routec3 f7 'Email-Eu' & SHARD=34/48 python -W ignore -m experiments.routec3 f7 'Email-Eu' & SHARD=35/48 python -W ignore -m experiments.routec3 f7 'Email-Eu' & wait; }"}
+          - {name: f7-emaileu-9, sib: false, torch: false, cmd: "{ SHARD=36/48 python -W ignore -m experiments.routec3 f7 'Email-Eu' & SHARD=37/48 python -W ignore -m experiments.routec3 f7 'Email-Eu' & SHARD=38/48 python -W ignore -m experiments.routec3 f7 'Email-Eu' & SHARD=39/48 python -W ignore -m experiments.routec3 f7 'Email-Eu' & wait; }"}
+          - {name: f7-emaileu-10, sib: false, torch: false, cmd: "{ SHARD=40/48 python -W ignore -m experiments.routec3 f7 'Email-Eu' & SHARD=41/48 python -W ignore -m experiments.routec3 f7 'Email-Eu' & SHARD=42/48 python -W ignore -m experiments.routec3 f7 'Email-Eu' & SHARD=43/48 python -W ignore -m experiments.routec3 f7 'Email-Eu' & wait; }"}
+          - {name: f7-emaileu-11, sib: false, torch: false, cmd: "{ SHARD=44/48 python -W ignore -m experiments.routec3 f7 'Email-Eu' & SHARD=45/48 python -W ignore -m experiments.routec3 f7 'Email-Eu' & SHARD=46/48 python -W ignore -m experiments.routec3 f7 'Email-Eu' & SHARD=47/48 python -W ignore -m experiments.routec3 f7 'Email-Eu' & wait; }"}
+          - {name: f6-exact-primaryschool-0, sib: false, torch: false, cmd: "{ SHARD=0/24 python -W ignore -m experiments.routec3 f6-exact 'Primary school' & SHARD=1/24 python -W ignore -m experiments.routec3 f6-exact 'Primary school' & SHARD=2/24 python -W ignore -m experiments.routec3 f6-exact 'Primary school' & SHARD=3/24 python -W ignore -m experiments.routec3 f6-exact 'Primary school' & wait; }"}
+          - {name: f6-exact-primaryschool-1, sib: false, torch: false, cmd: "{ SHARD=4/24 python -W ignore -m experiments.routec3 f6-exact 'Primary school' & SHARD=5/24 python -W ignore -m experiments.routec3 f6-exact 'Primary school' & SHARD=6/24 python -W ignore -m experiments.routec3 f6-exact 'Primary school' & SHARD=7/24 python -W ignore -m experiments.routec3 f6-exact 'Primary school' & wait; }"}
+          - {name: f6-exact-primaryschool-2, sib: false, torch: false, cmd: "{ SHARD=8/24 python -W ignore -m experiments.routec3 f6-exact 'Primary school' & SHARD=9/24 python -W ignore -m experiments.routec3 f6-exact 'Primary school' & SHARD=10/24 python -W ignore -m experiments.routec3 f6-exact 'Primary school' & SHARD=11/24 python -W ignore -m experiments.routec3 f6-exact 'Primary school' & wait; }"}
+          - {name: f6-exact-primaryschool-3, sib: false, torch: false, cmd: "{ SHARD=12/24 python -W ignore -m experiments.routec3 f6-exact 'Primary school' & SHARD=13/24 python -W ignore -m experiments.routec3 f6-exact 'Primary school' & SHARD=14/24 python -W ignore -m experiments.routec3 f6-exact 'Primary school' & SHARD=15/24 python -W ignore -m experiments.routec3 f6-exact 'Primary school' & wait; }"}
+          - {name: f6-exact-primaryschool-4, sib: false, torch: false, cmd: "{ SHARD=16/24 python -W ignore -m experiments.routec3 f6-exact 'Primary school' & SHARD=17/24 python -W ignore -m experiments.routec3 f6-exact 'Primary school' & SHARD=18/24 python -W ignore -m experiments.routec3 f6-exact 'Primary school' & SHARD=19/24 python -W ignore -m experiments.routec3 f6-exact 'Primary school' & wait; }"}
+          - {name: f6-exact-primaryschool-5, sib: false, torch: false, cmd: "{ SHARD=20/24 python -W ignore -m experiments.routec3 f6-exact 'Primary school' & SHARD=21/24 python -W ignore -m experiments.routec3 f6-exact 'Primary school' & SHARD=22/24 python -W ignore -m experiments.routec3 f6-exact 'Primary school' & SHARD=23/24 python -W ignore -m experiments.routec3 f6-exact 'Primary school' & wait; }"}
+          - {name: f6-exact-hospital-0, sib: false, torch: false, cmd: "{ SHARD=0/12 python -W ignore -m experiments.routec3 f6-exact 'Hospital' & SHARD=1/12 python -W ignore -m experiments.routec3 f6-exact 'Hospital' & SHARD=2/12 python -W ignore -m experiments.routec3 f6-exact 'Hospital' & SHARD=3/12 python -W ignore -m experiments.routec3 f6-exact 'Hospital' & wait; }"}
+          - {name: f6-exact-hospital-1, sib: false, torch: false, cmd: "{ SHARD=4/12 python -W ignore -m experiments.routec3 f6-exact 'Hospital' & SHARD=5/12 python -W ignore -m experiments.routec3 f6-exact 'Hospital' & SHARD=6/12 python -W ignore -m experiments.routec3 f6-exact 'Hospital' & SHARD=7/12 python -W ignore -m experiments.routec3 f6-exact 'Hospital' & wait; }"}
+          - {name: f6-exact-hospital-2, sib: false, torch: false, cmd: "{ SHARD=8/12 python -W ignore -m experiments.routec3 f6-exact 'Hospital' & SHARD=9/12 python -W ignore -m experiments.routec3 f6-exact 'Hospital' & SHARD=10/12 python -W ignore -m experiments.routec3 f6-exact 'Hospital' & SHARD=11/12 python -W ignore -m experiments.routec3 f6-exact 'Hospital' & wait; }"}
+          - {name: f6-exact-office-0, sib: false, torch: false, cmd: "{ SHARD=0/8 python -W ignore -m experiments.routec3 f6-exact 'Office' & SHARD=1/8 python -W ignore -m experiments.routec3 f6-exact 'Office' & SHARD=2/8 python -W ignore -m experiments.routec3 f6-exact 'Office' & SHARD=3/8 python -W ignore -m experiments.routec3 f6-exact 'Office' & wait; }"}
+          - {name: f6-exact-office-1, sib: false, torch: false, cmd: "{ SHARD=4/8 python -W ignore -m experiments.routec3 f6-exact 'Office' & SHARD=5/8 python -W ignore -m experiments.routec3 f6-exact 'Office' & SHARD=6/8 python -W ignore -m experiments.routec3 f6-exact 'Office' & SHARD=7/8 python -W ignore -m experiments.routec3 f6-exact 'Office' & wait; }"}
+          - {name: f6-exact-ht2009-0, sib: false, torch: false, cmd: "{ SHARD=0/8 python -W ignore -m experiments.routec3 f6-exact 'HT2009' & SHARD=1/8 python -W ignore -m experiments.routec3 f6-exact 'HT2009' & SHARD=2/8 python -W ignore -m experiments.routec3 f6-exact 'HT2009' & SHARD=3/8 python -W ignore -m experiments.routec3 f6-exact 'HT2009' & wait; }"}
+          - {name: f6-exact-ht2009-1, sib: false, torch: false, cmd: "{ SHARD=4/8 python -W ignore -m experiments.routec3 f6-exact 'HT2009' & SHARD=5/8 python -W ignore -m experiments.routec3 f6-exact 'HT2009' & SHARD=6/8 python -W ignore -m experiments.routec3 f6-exact 'HT2009' & SHARD=7/8 python -W ignore -m experiments.routec3 f6-exact 'HT2009' & wait; }"}
+          - {name: f6-bp-primaryschool-0, sib: true, torch: false, cmd: "{ SHARD=0/24 python -W ignore -m experiments.routec3 f6-bp 'Primary school' & SHARD=1/24 python -W ignore -m experiments.routec3 f6-bp 'Primary school' & SHARD=2/24 python -W ignore -m experiments.routec3 f6-bp 'Primary school' & SHARD=3/24 python -W ignore -m experiments.routec3 f6-bp 'Primary school' & wait; }"}
+          - {name: f6-bp-primaryschool-1, sib: true, torch: false, cmd: "{ SHARD=4/24 python -W ignore -m experiments.routec3 f6-bp 'Primary school' & SHARD=5/24 python -W ignore -m experiments.routec3 f6-bp 'Primary school' & SHARD=6/24 python -W ignore -m experiments.routec3 f6-bp 'Primary school' & SHARD=7/24 python -W ignore -m experiments.routec3 f6-bp 'Primary school' & wait; }"}
+          - {name: f6-bp-primaryschool-2, sib: true, torch: false, cmd: "{ SHARD=8/24 python -W ignore -m experiments.routec3 f6-bp 'Primary school' & SHARD=9/24 python -W ignore -m experiments.routec3 f6-bp 'Primary school' & SHARD=10/24 python -W ignore -m experiments.routec3 f6-bp 'Primary school' & SHARD=11/24 python -W ignore -m experiments.routec3 f6-bp 'Primary school' & wait; }"}
+          - {name: f6-bp-primaryschool-3, sib: true, torch: false, cmd: "{ SHARD=12/24 python -W ignore -m experiments.routec3 f6-bp 'Primary school' & SHARD=13/24 python -W ignore -m experiments.routec3 f6-bp 'Primary school' & SHARD=14/24 python -W ignore -m experiments.routec3 f6-bp 'Primary school' & SHARD=15/24 python -W ignore -m experiments.routec3 f6-bp 'Primary school' & wait; }"}
+          - {name: f6-bp-primaryschool-4, sib: true, torch: false, cmd: "{ SHARD=16/24 python -W ignore -m experiments.routec3 f6-bp 'Primary school' & SHARD=17/24 python -W ignore -m experiments.routec3 f6-bp 'Primary school' & SHARD=18/24 python -W ignore -m experiments.routec3 f6-bp 'Primary school' & SHARD=19/24 python -W ignore -m experiments.routec3 f6-bp 'Primary school' & wait; }"}
+          - {name: f6-bp-primaryschool-5, sib: true, torch: false, cmd: "{ SHARD=20/24 python -W ignore -m experiments.routec3 f6-bp 'Primary school' & SHARD=21/24 python -W ignore -m experiments.routec3 f6-bp 'Primary school' & SHARD=22/24 python -W ignore -m experiments.routec3 f6-bp 'Primary school' & SHARD=23/24 python -W ignore -m experiments.routec3 f6-bp 'Primary school' & wait; }"}
+          - {name: f6-bp-highschool-0, sib: true, torch: false, cmd: "{ SHARD=0/16 python -W ignore -m experiments.routec3 f6-bp 'High school' & SHARD=1/16 python -W ignore -m experiments.routec3 f6-bp 'High school' & SHARD=2/16 python -W ignore -m experiments.routec3 f6-bp 'High school' & SHARD=3/16 python -W ignore -m experiments.routec3 f6-bp 'High school' & wait; }"}
+          - {name: f6-bp-highschool-1, sib: true, torch: false, cmd: "{ SHARD=4/16 python -W ignore -m experiments.routec3 f6-bp 'High school' & SHARD=5/16 python -W ignore -m experiments.routec3 f6-bp 'High school' & SHARD=6/16 python -W ignore -m experiments.routec3 f6-bp 'High school' & SHARD=7/16 python -W ignore -m experiments.routec3 f6-bp 'High school' & wait; }"}
+          - {name: f6-bp-highschool-2, sib: true, torch: false, cmd: "{ SHARD=8/16 python -W ignore -m experiments.routec3 f6-bp 'High school' & SHARD=9/16 python -W ignore -m experiments.routec3 f6-bp 'High school' & SHARD=10/16 python -W ignore -m experiments.routec3 f6-bp 'High school' & SHARD=11/16 python -W ignore -m experiments.routec3 f6-bp 'High school' & wait; }"}
+          - {name: f6-bp-highschool-3, sib: true, torch: false, cmd: "{ SHARD=12/16 python -W ignore -m experiments.routec3 f6-bp 'High school' & SHARD=13/16 python -W ignore -m experiments.routec3 f6-bp 'High school' & SHARD=14/16 python -W ignore -m experiments.routec3 f6-bp 'High school' & SHARD=15/16 python -W ignore -m experiments.routec3 f6-bp 'High school' & wait; }"}
+          - {name: f6-bp-hospital-0, sib: true, torch: false, cmd: "{ SHARD=0/8 python -W ignore -m experiments.routec3 f6-bp 'Hospital' & SHARD=1/8 python -W ignore -m experiments.routec3 f6-bp 'Hospital' & SHARD=2/8 python -W ignore -m experiments.routec3 f6-bp 'Hospital' & SHARD=3/8 python -W ignore -m experiments.routec3 f6-bp 'Hospital' & wait; }"}
+          - {name: f6-bp-hospital-1, sib: true, torch: false, cmd: "{ SHARD=4/8 python -W ignore -m experiments.routec3 f6-bp 'Hospital' & SHARD=5/8 python -W ignore -m experiments.routec3 f6-bp 'Hospital' & SHARD=6/8 python -W ignore -m experiments.routec3 f6-bp 'Hospital' & SHARD=7/8 python -W ignore -m experiments.routec3 f6-bp 'Hospital' & wait; }"}
+          - {name: f6-bp-office-0, sib: true, torch: false, cmd: "{ SHARD=0/8 python -W ignore -m experiments.routec3 f6-bp 'Office' & SHARD=1/8 python -W ignore -m experiments.routec3 f6-bp 'Office' & SHARD=2/8 python -W ignore -m experiments.routec3 f6-bp 'Office' & SHARD=3/8 python -W ignore -m experiments.routec3 f6-bp 'Office' & wait; }"}
+          - {name: f6-bp-office-1, sib: true, torch: false, cmd: "{ SHARD=4/8 python -W ignore -m experiments.routec3 f6-bp 'Office' & SHARD=5/8 python -W ignore -m experiments.routec3 f6-bp 'Office' & SHARD=6/8 python -W ignore -m experiments.routec3 f6-bp 'Office' & SHARD=7/8 python -W ignore -m experiments.routec3 f6-bp 'Office' & wait; }"}
+          - {name: f6-bp-emaileu-0, sib: true, torch: false, cmd: "{ SHARD=0/8 python -W ignore -m experiments.routec3 f6-bp 'Email-Eu' & SHARD=1/8 python -W ignore -m experiments.routec3 f6-bp 'Email-Eu' & SHARD=2/8 python -W ignore -m experiments.routec3 f6-bp 'Email-Eu' & SHARD=3/8 python -W ignore -m experiments.routec3 f6-bp 'Email-Eu' & wait; }"}
+          - {name: f6-bp-emaileu-1, sib: true, torch: false, cmd: "{ SHARD=4/8 python -W ignore -m experiments.routec3 f6-bp 'Email-Eu' & SHARD=5/8 python -W ignore -m experiments.routec3 f6-bp 'Email-Eu' & SHARD=6/8 python -W ignore -m experiments.routec3 f6-bp 'Email-Eu' & SHARD=7/8 python -W ignore -m experiments.routec3 f6-bp 'Email-Eu' & wait; }"}
+          - {name: f6-bp-ht2009-0, sib: true, torch: false, cmd: "{ SHARD=0/8 python -W ignore -m experiments.routec3 f6-bp 'HT2009' & SHARD=1/8 python -W ignore -m experiments.routec3 f6-bp 'HT2009' & SHARD=2/8 python -W ignore -m experiments.routec3 f6-bp 'HT2009' & SHARD=3/8 python -W ignore -m experiments.routec3 f6-bp 'HT2009' & wait; }"}
+          - {name: f6-bp-ht2009-1, sib: true, torch: false, cmd: "{ SHARD=4/8 python -W ignore -m experiments.routec3 f6-bp 'HT2009' & SHARD=5/8 python -W ignore -m experiments.routec3 f6-bp 'HT2009' & SHARD=6/8 python -W ignore -m experiments.routec3 f6-bp 'HT2009' & SHARD=7/8 python -W ignore -m experiments.routec3 f6-bp 'HT2009' & wait; }"}
+          - {name: f7-primaryschool-0, sib: false, torch: false, cmd: "{ SHARD=0/16 python -W ignore -m experiments.routec3 f7 'Primary school' & SHARD=1/16 python -W ignore -m experiments.routec3 f7 'Primary school' & SHARD=2/16 python -W ignore -m experiments.routec3 f7 'Primary school' & SHARD=3/16 python -W ignore -m experiments.routec3 f7 'Primary school' & wait; }"}
+          - {name: f7-primaryschool-1, sib: false, torch: false, cmd: "{ SHARD=4/16 python -W ignore -m experiments.routec3 f7 'Primary school' & SHARD=5/16 python -W ignore -m experiments.routec3 f7 'Primary school' & SHARD=6/16 python -W ignore -m experiments.routec3 f7 'Primary school' & SHARD=7/16 python -W ignore -m experiments.routec3 f7 'Primary school' & wait; }"}
+          - {name: f7-primaryschool-2, sib: false, torch: false, cmd: "{ SHARD=8/16 python -W ignore -m experiments.routec3 f7 'Primary school' & SHARD=9/16 python -W ignore -m experiments.routec3 f7 'Primary school' & SHARD=10/16 python -W ignore -m experiments.routec3 f7 'Primary school' & SHARD=11/16 python -W ignore -m experiments.routec3 f7 'Primary school' & wait; }"}
+          - {name: f7-primaryschool-3, sib: false, torch: false, cmd: "{ SHARD=12/16 python -W ignore -m experiments.routec3 f7 'Primary school' & SHARD=13/16 python -W ignore -m experiments.routec3 f7 'Primary school' & SHARD=14/16 python -W ignore -m experiments.routec3 f7 'Primary school' & SHARD=15/16 python -W ignore -m experiments.routec3 f7 'Primary school' & wait; }"}
+          - {name: f7-office-0, sib: false, torch: false, cmd: "{ SHARD=0/12 python -W ignore -m experiments.routec3 f7 'Office' & SHARD=1/12 python -W ignore -m experiments.routec3 f7 'Office' & SHARD=2/12 python -W ignore -m experiments.routec3 f7 'Office' & SHARD=3/12 python -W ignore -m experiments.routec3 f7 'Office' & wait; }"}
+          - {name: f7-office-1, sib: false, torch: false, cmd: "{ SHARD=4/12 python -W ignore -m experiments.routec3 f7 'Office' & SHARD=5/12 python -W ignore -m experiments.routec3 f7 'Office' & SHARD=6/12 python -W ignore -m experiments.routec3 f7 'Office' & SHARD=7/12 python -W ignore -m experiments.routec3 f7 'Office' & wait; }"}
+          - {name: f7-office-2, sib: false, torch: false, cmd: "{ SHARD=8/12 python -W ignore -m experiments.routec3 f7 'Office' & SHARD=9/12 python -W ignore -m experiments.routec3 f7 'Office' & SHARD=10/12 python -W ignore -m experiments.routec3 f7 'Office' & SHARD=11/12 python -W ignore -m experiments.routec3 f7 'Office' & wait; }"}
+          - {name: f7-hospital-0, sib: false, torch: false, cmd: "{ SHARD=0/8 python -W ignore -m experiments.routec3 f7 'Hospital' & SHARD=1/8 python -W ignore -m experiments.routec3 f7 'Hospital' & SHARD=2/8 python -W ignore -m experiments.routec3 f7 'Hospital' & SHARD=3/8 python -W ignore -m experiments.routec3 f7 'Hospital' & wait; }"}
+          - {name: f7-hospital-1, sib: false, torch: false, cmd: "{ SHARD=4/8 python -W ignore -m experiments.routec3 f7 'Hospital' & SHARD=5/8 python -W ignore -m experiments.routec3 f7 'Hospital' & SHARD=6/8 python -W ignore -m experiments.routec3 f7 'Hospital' & SHARD=7/8 python -W ignore -m experiments.routec3 f7 'Hospital' & wait; }"}
+          - {name: f7-ht2009-0, sib: false, torch: false, cmd: "{ SHARD=0/8 python -W ignore -m experiments.routec3 f7 'HT2009' & SHARD=1/8 python -W ignore -m experiments.routec3 f7 'HT2009' & SHARD=2/8 python -W ignore -m experiments.routec3 f7 'HT2009' & SHARD=3/8 python -W ignore -m experiments.routec3 f7 'HT2009' & wait; }"}
+          - {name: f7-ht2009-1, sib: false, torch: false, cmd: "{ SHARD=4/8 python -W ignore -m experiments.routec3 f7 'HT2009' & SHARD=5/8 python -W ignore -m experiments.routec3 f7 'HT2009' & SHARD=6/8 python -W ignore -m experiments.routec3 f7 'HT2009' & SHARD=7/8 python -W ignore -m experiments.routec3 f7 'HT2009' & wait; }"}
+          - {name: f6-methods-hospital-0, sib: false, torch: false, cmd: "{ SHARD=0/4 python -W ignore -m experiments.routec3 f6-methods 'Hospital' & SHARD=1/4 python -W ignore -m experiments.routec3 f6-methods 'Hospital' & SHARD=2/4 python -W ignore -m experiments.routec3 f6-methods 'Hospital' & SHARD=3/4 python -W ignore -m experiments.routec3 f6-methods 'Hospital' & wait; }"}
+          - {name: f6-methods-primaryschool-0, sib: false, torch: false, cmd: "{ SHARD=0/4 python -W ignore -m experiments.routec3 f6-methods 'Primary school' & SHARD=1/4 python -W ignore -m experiments.routec3 f6-methods 'Primary school' & SHARD=2/4 python -W ignore -m experiments.routec3 f6-methods 'Primary school' & SHARD=3/4 python -W ignore -m experiments.routec3 f6-methods 'Primary school' & wait; }"}
+          - {name: f6-methods-office-0, sib: false, torch: false, cmd: "{ SHARD=0/4 python -W ignore -m experiments.routec3 f6-methods 'Office' & SHARD=1/4 python -W ignore -m experiments.routec3 f6-methods 'Office' & SHARD=2/4 python -W ignore -m experiments.routec3 f6-methods 'Office' & SHARD=3/4 python -W ignore -m experiments.routec3 f6-methods 'Office' & wait; }"}
+          - {name: f6-methods-highschool-0, sib: false, torch: false, cmd: "{ SHARD=0/4 python -W ignore -m experiments.routec3 f6-methods 'High school' & SHARD=1/4 python -W ignore -m experiments.routec3 f6-methods 'High school' & SHARD=2/4 python -W ignore -m experiments.routec3 f6-methods 'High school' & SHARD=3/4 python -W ignore -m experiments.routec3 f6-methods 'High school' & wait; }"}
+          - {name: f6-methods-emaileu-0, sib: false, torch: false, cmd: "{ SHARD=0/4 python -W ignore -m experiments.routec3 f6-methods 'Email-Eu' & SHARD=1/4 python -W ignore -m experiments.routec3 f6-methods 'Email-Eu' & SHARD=2/4 python -W ignore -m experiments.routec3 f6-methods 'Email-Eu' & SHARD=3/4 python -W ignore -m experiments.routec3 f6-methods 'Email-Eu' & wait; }"}
+          - {name: f6-methods-ht2009-0, sib: false, torch: false, cmd: "{ SHARD=0/4 python -W ignore -m experiments.routec3 f6-methods 'HT2009' & SHARD=1/4 python -W ignore -m experiments.routec3 f6-methods 'HT2009' & SHARD=2/4 python -W ignore -m experiments.routec3 f6-methods 'HT2009' & SHARD=3/4 python -W ignore -m experiments.routec3 f6-methods 'HT2009' & wait; }"}
+          - {name: f6-learned-hospital-gcnsi, sib: false, torch: true, cmd: "{ python -W ignore -m experiments.routec3 f6-learned 'Hospital' 'GCNSI' & python -W ignore -m experiments.routec3 f6-learned 'Hospital' 'Temporal GCN' & wait; }"}
+          - {name: f6-learned-hospital-arrival, sib: false, torch: true, cmd: "{ python -W ignore -m experiments.routec3 f6-learned 'Hospital' 'Arrival GNN' & python -W ignore -m experiments.routec3 f6-learned 'Hospital' 'Backtracking Network' & wait; }"}
+          - {name: f6-learned-primaryschool-gcnsi, sib: false, torch: true, cmd: "{ python -W ignore -m experiments.routec3 f6-learned 'Primary school' 'GCNSI' & python -W ignore -m experiments.routec3 f6-learned 'Primary school' 'Temporal GCN' & wait; }"}
+          - {name: f6-learned-primaryschool-arrival, sib: false, torch: true, cmd: "{ python -W ignore -m experiments.routec3 f6-learned 'Primary school' 'Arrival GNN' & python -W ignore -m experiments.routec3 f6-learned 'Primary school' 'Backtracking Network' & wait; }"}
+          - {name: f6-learned-office-gcnsi, sib: false, torch: true, cmd: "{ python -W ignore -m experiments.routec3 f6-learned 'Office' 'GCNSI' & python -W ignore -m experiments.routec3 f6-learned 'Office' 'Temporal GCN' & wait; }"}
+          - {name: f6-learned-office-arrival, sib: false, torch: true, cmd: "{ python -W ignore -m experiments.routec3 f6-learned 'Office' 'Arrival GNN' & python -W ignore -m experiments.routec3 f6-learned 'Office' 'Backtracking Network' & wait; }"}
+          - {name: f6-learned-highschool-gcnsi, sib: false, torch: true, cmd: "{ python -W ignore -m experiments.routec3 f6-learned 'High school' 'GCNSI' & python -W ignore -m experiments.routec3 f6-learned 'High school' 'Temporal GCN' & wait; }"}
+          - {name: f6-learned-highschool-arrival, sib: false, torch: true, cmd: "{ python -W ignore -m experiments.routec3 f6-learned 'High school' 'Arrival GNN' & python -W ignore -m experiments.routec3 f6-learned 'High school' 'Backtracking Network' & wait; }"}
+          - {name: f6-learned-emaileu-gcnsi, sib: false, torch: true, cmd: "{ python -W ignore -m experiments.routec3 f6-learned 'Email-Eu' 'GCNSI' & python -W ignore -m experiments.routec3 f6-learned 'Email-Eu' 'Temporal GCN' & wait; }"}
+          - {name: f6-learned-emaileu-arrival, sib: false, torch: true, cmd: "{ python -W ignore -m experiments.routec3 f6-learned 'Email-Eu' 'Arrival GNN' & python -W ignore -m experiments.routec3 f6-learned 'Email-Eu' 'Backtracking Network' & wait; }"}
+          - {name: f6-learned-ht2009-gcnsi, sib: false, torch: true, cmd: "{ python -W ignore -m experiments.routec3 f6-learned 'HT2009' 'GCNSI' & python -W ignore -m experiments.routec3 f6-learned 'HT2009' 'Temporal GCN' & wait; }"}
+          - {name: f6-learned-ht2009-arrival, sib: false, torch: true, cmd: "{ python -W ignore -m experiments.routec3 f6-learned 'HT2009' 'Arrival GNN' & python -W ignore -m experiments.routec3 f6-learned 'HT2009' 'Backtracking Network' & wait; }"}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: |
+          pip install numpy scipy networkx
+          if [ "${{ matrix.torch }}" = "true" ]; then pip install torch --index-url https://download.pytorch.org/whl/cpu; fi
+          if [ "${{ matrix.sib }}" = "true" ]; then pip install "git+https://github.com/sibyl-team/sib.git@5b762da"; fi
+      - name: Data (cached; waits up to 5 hours for a server that is down)
+        uses: actions/cache@v4
+        with:
+          path: data/raw
+          key: routec-data-sptrue-v1
+      - run: |
+          get() { [ -s "$2" ] && return 0; for k in $(seq 1 150); do curl -sSfL "$1" -o "$2" && return 0; echo "retry $k: $1"; sleep 120; done; return 1; }
+          mkdir -p data/raw/temporal data/raw/sociopatterns
+          for f in CollegeMsg.txt.gz email-Eu-core-temporal.txt.gz; do get "https://snap.stanford.edu/data/$f" "data/raw/temporal/$f"; done
+          for n in sp_hospital sp_office sp_primary_school; do get "https://networks.skewed.de/net/$n/files/$n.csv.zip" "data/raw/sociopatterns/$n.csv.zip"; done
+          get "https://networks.skewed.de/net/sp_high_school_new/files/2012.csv.zip" data/raw/sociopatterns/sp_high_school_2012.csv.zip
+          get "https://networks.skewed.de/net/sp_hypertext/files/contacts.csv.zip" data/raw/sociopatterns/sp_hypertext.csv.zip
+          get "https://networks.skewed.de/net/copenhagen/files/bt.csv.zip" data/raw/sociopatterns/copenhagen_bt.csv.zip
+      - run: |
+          set -o pipefail
+          ${{ matrix.cmd }} 2>&1 | tee run.log
+          if grep -q "Traceback" run.log; then echo "a process crashed"; exit 1; fi
+          n=$( (find outputs/routec/stage3 -name '*.jsonl' 2>/dev/null || true) | wc -l); echo "result files: $n"; test "$n" -gt 0
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.name }}
+          retention-days: 90
+          path: |
+            outputs/routec/stage3/*.jsonl
+            run.log
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install numpy scipy networkx
+      - run: |
+          mkdir -p data/raw/temporal
+          curl -sSfL --retry 5 https://snap.stanford.edu/data/wiki-talk-temporal.txt.gz -o data/raw/temporal/wiki-talk-temporal.txt.gz
+          ls -la data/raw/temporal
+      - run: |
+          set -o pipefail
+          python -W ignore -m experiments.routec3 scope-probe 2>&1 | tee run.log
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: scope-probe
+          retention-days: 90
+          path: |
+            outputs/routec/stage3/scope_probe.json
+            run.log
+  collect:
+    needs: [tiny, run]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: all
+      - run: |
+          mkdir -p stage3
+          find all -name '*.jsonl' -size +0 -exec cp -n {} stage3/ \;
+          ls stage3 | wc -l
+          tar czf stage3.tar.gz stage3
+      - uses: actions/upload-artifact@v4
+        with:
+          name: stage3-all
+          retention-days: 90
+          path: stage3.tar.gz
