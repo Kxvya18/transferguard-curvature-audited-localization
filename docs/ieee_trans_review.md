@@ -1091,3 +1091,14 @@ Exact is not used as a reference in F5. The guided filter conditions on reported
 - **F1 entries.** Each learned method's F1 entry is its 5-seed mean (19.11). Its spread across seeds is reported as "seed spread". On Hospital and Primary school, the F1 entry "BP" is BP on the fine grid over its outbreaks. "BP default grid" is reported beside it.
 - **F5 entries.** The stage-1 side of F5 uses the same entries as F1: MF and MP on the network's main grid, and BP as above. The snapshot side ranks each method by its own score.
 - **Two summary modes.** `summary` writes stage 1 (`stage1_summary.json`, `stage1_metrics.csv.gz`). `summary2` writes F3 and F5 (`stage2_summary.json`).
+
+### 19.13 Exact tasks too slow for one job, fixed before their results are seen
+
+Some Email-Eu stage-1 tasks have hit the 6-hour job limit three times. Each task is one (outbreak, rate) over every candidate source. The candidates are estimated independently of each other, so such a task can be split without changing what it estimates.
+
+- **Splitting.** Still-missing tasks are split into equal chunks of candidates (`exact-chunks` mode). Each chunk uses its own random stream, with seed [base, outbreak, rate + 1, 1000 + chunk].
+- **When a split task counts.** It counts only once all its chunks are there. Its candidates and values are then joined, and it is used exactly like an unsplit task.
+- **Unbiasedness.** Every chunk is an independent run of the same unbiased filter (17.1), so the joined result is unbiased too.
+- **Order.** The split runs come before any summary result is used. The summary reports how many outbreaks per network have a complete exact posterior.
+- **Bias rule.** If some outbreaks still cannot finish, they are reported as missing, with their outbreak size compared with the completed ones. The paper then states that leaving them out makes the reference look easier on that network.
+
