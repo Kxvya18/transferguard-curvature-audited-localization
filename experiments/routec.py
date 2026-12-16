@@ -672,9 +672,11 @@ MIX = 0.001  # log-loss mixing with the uniform distribution (19.8)
 TEMPERATURES = np.logspace(-2, 3, 101)
 
 
-def read_rows(prefix):
-    """Rows of every stage-1 file with this prefix: earlier runs first, cut-off lines skipped."""
-    files = sorted(result_files(str(OUT / "stage1"), prefix), key=lambda f: ("-r" in Path(f).name, f))
+def read_rows(prefix, folder=None):
+    """Rows of every stage-1 file with this prefix: earlier runs first, cut-off lines skipped.
+    folder: another folder to search, recursively (a top-up run's earlier results)."""
+    where = f"{folder}/**" if folder else str(OUT / "stage1")
+    files = sorted(result_files(where, prefix), key=lambda f: ("-r" in Path(f).name, f))
     rows = []
     for f in files:
         for line in open(f):
@@ -720,9 +722,76 @@ def metrics(prob, score, source):
             "set size": size, "covered": float(covered), "top5 mass": float(np.sort(prob)[-5:].sum())}
 
 
+def exact_rows(prefix, name, folder=None):
+    """(outbreak, rate index, run) -> row. A task split into candidate chunks (section 19.13) counts
+    once all its chunks are there; their candidates and values are joined."""
+    rows = read_rows(f"{prefix}_{tag(name)}", folder) + read_rows(f"{prefix}chunk_{tag(name)}", folder)
+    whole = first([r for r in rows if "chunk" not in r], lambda r: (r["outbreak"], r["rate index"], r["run"]))
+    parts = {}
+    for r in rows:
+        if "chunk" in r:
+            parts.setdefault((r["outbreak"], r["rate index"], r["run"]), {}).setdefault(r["chunk"], r)
+    for key, got in parts.items():
+        if key not in whole and len(got) == next(iter(got.values()))["chunks"]:
+            ordered = [got[c] for c in sorted(got)]
+            whole[key] = {**ordered[0], "cands": [x for g in ordered for x in g["cands"]],
+                          "lse": [x for g in ordered for x in g["lse"]], "seconds": sum(g["seconds"] for g in ordered)}
+            whole[key].pop("chunk")
+    return whole
+
+
+def run_exact_chunks(name, prefix, chunks):
+    """Section 19.13: the tasks of `prefix` (exact or exactcs) still missing, each split into `chunks`
+    pieces of candidates, so no piece needs more than the 6-hour job limit."""
+    from localization.mean_field import _start_times, mean_field_loglik
+
+    graph, horizon, lookback = load(name)
+    st = settings(name)
+    n_start, rates = grid(st)
+    if prefix == "exact":
+        tasks = [(i, r, "A") for i in range(st["test outbreaks"]) for r in [*range(len(rates)), -1]]
+        if st["particles"] == 1000:
+            tasks += [(i, r, "B") for i in range(N_RECHECK) for r in range(len(rates))]
+    else:
+        tasks = [(i, r, "A") for i in range(n_f3(name)) for r in range(len(rates))]
+    have = exact_rows(prefix, name, os.environ.get("PREVIOUS"))
+    chunk_done = done(f"{prefix}chunk_{tag(name)}", lambda row: (row["outbreak"], row["rate index"], row["run"], row["chunk"]))
+    work = [(i, r, run, c) for i, r, run in tasks if (i, r, run) not in have for c in range(chunks)
+            if (i, r, run, c) not in chunk_done]
+    print(name, prefix, "pieces to run", len(work), flush=True)
+    shard, shards = shard_of()
+    folder = OUT / "stage1"
+    folder.mkdir(parents=True, exist_ok=True)
+    cache = {}
+    with (folder / f"{prefix}chunk_{tag(name)}_{shard}of{shards}{PART}.jsonl").open("w") as h:
+        for i, r, run, c in work[shard::shards]:
+            if i not in cache:
+                if prefix == "exact":
+                    ob, rate, ctx = test_outbreak(graph, horizon, lookback, i)
+                else:
+                    ob, rate = draw(graph, horizon, SEED["contact test"], i, any_start=False)
+                    ctx = est.build_context(graph, ob, lookback)
+                mf = mean_field_loglik(ctx, prob_grid=rates, n_start_times=n_start)
+                cache = {i: (ob, rate, ctx, np.flatnonzero(np.isfinite(mf).any(axis=0)))}
+            ob, rate, ctx, cands = cache[i]
+            mine = np.array_split(cands, chunks)[c]
+            base = 710 if prefix == "exactcs" else (705 if run == "A" else 706)
+            rng = np.random.default_rng([base, i, r + 1, 1000 + c])
+            starts, q = (np.array([ob.t_start]), rate) if r < 0 else (_start_times(ctx, n_start), rates[r])
+            counts = exact_is.contact_counts(graph, int(starts.min()), ob.t_observe)
+            start = time.time()
+            lse = [float(logsumexp([exact_is.log_likelihood(graph, ob, int(s), int(t), q, st["particles"], rng, counts)[0]
+                                    for t in starts])) for s in mine]
+            h.write(json.dumps({"network": name, "outbreak": i, "rate index": r, "run": run, "chunk": c, "chunks": chunks,
+                                "source": int(ob.source), "cands": mine.tolist(), "lse": lse,
+                                "seconds": time.time() - start}) + "\n")
+            h.flush()
+            print(name, prefix, i, r, run, c, round(time.time() - start, 1), flush=True)
+
+
 def exact_posteriors(name, n, prefix="exact"):
     """Exact posterior per test outbreak from the (outbreak, rate) tasks; 'told' uses the true start and rate."""
-    rows = first(read_rows(f"{prefix}_{tag(name)}"), lambda r: (r["outbreak"], r["rate index"], r["run"]))
+    rows = exact_rows(prefix, name)
     n_rates = len(grid(settings(name))[1])
     out = {"A": {}, "B": {}, "told": {}}
     for i in sorted({k[0] for k in rows}):
@@ -1111,6 +1180,8 @@ if __name__ == "__main__":
         run_snapshot_sme(sys.argv[2])
     elif mode == "snapshot-learned":
         run_snapshot_learned(sys.argv[2], sys.argv[3], int(sys.argv[4]))
+    elif mode == "exact-chunks":
+        run_exact_chunks(sys.argv[2], sys.argv[3], int(sys.argv[4]))
     elif mode == "summary":
         stage1()
     elif mode == "summary2":
