@@ -1,0 +1,83 @@
+# Route C: Copenhagen outbreaks 88, 93, 94, 97, 160-163 never ran in the methods jobs (no crash logged).
+# This reruns only what the collected results lack; the summary must cover all 200 test outbreaks.
+# Runs when this file changes.
+name: routec-fill
+on:
+  workflow_dispatch:
+  push:
+    branches: [revision/ojcs-reviews]
+    paths: [.github/workflows/routec_fill.yml]
+permissions:
+  contents: write
+  actions: read
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: fill-copenhagen-0, cmd: "{ SHARD=0/8 python -W ignore -m experiments.routec methods Copenhagen; }"}
+          - {name: fill-copenhagen-1, cmd: "{ SHARD=1/8 python -W ignore -m experiments.routec methods Copenhagen; }"}
+          - {name: fill-copenhagen-2, cmd: "{ SHARD=2/8 python -W ignore -m experiments.routec methods Copenhagen; }"}
+          - {name: fill-copenhagen-3, cmd: "{ SHARD=3/8 python -W ignore -m experiments.routec methods Copenhagen; }"}
+          - {name: fill-copenhagen-4, cmd: "{ SHARD=4/8 python -W ignore -m experiments.routec methods Copenhagen; }"}
+          - {name: fill-copenhagen-5, cmd: "{ SHARD=5/8 python -W ignore -m experiments.routec methods Copenhagen; }"}
+          - {name: fill-copenhagen-6, cmd: "{ SHARD=6/8 python -W ignore -m experiments.routec methods Copenhagen; }"}
+          - {name: fill-copenhagen-7, cmd: "{ SHARD=7/8 python -W ignore -m experiments.routec methods Copenhagen; }"}
+    env:
+      OMP_NUM_THREADS: "1"
+      OPENBLAS_NUM_THREADS: "1"
+      MKL_NUM_THREADS: "1"
+      PREVIOUS: previous
+      PART: "-r7"
+      NEED_SP: "true"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: |
+          pip install numpy scipy networkx
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - name: Data (waits up to 5 hours for a server that is down; cached once fetched)
+        uses: actions/cache@v4
+        with:
+          path: data/raw
+          key: routec-data-sptrue-v1
+      - run: |
+          get() { [ -s "$2" ] && return 0; for k in $(seq 1 150); do curl -sSfL "$1" -o "$2" && return 0; echo "retry $k: $1"; sleep 120; done; return 1; }
+          mkdir -p data/raw/temporal data/raw/sociopatterns
+          for f in CollegeMsg.txt.gz email-Eu-core-temporal.txt.gz; do get "https://snap.stanford.edu/data/$f" "data/raw/temporal/$f"; done
+          if [ "$NEED_SP" = "true" ]; then
+            for n in sp_hospital sp_office sp_primary_school; do get "https://networks.skewed.de/net/$n/files/$n.csv.zip" "data/raw/sociopatterns/$n.csv.zip"; done
+            get "https://networks.skewed.de/net/sp_high_school_new/files/2012.csv.zip" data/raw/sociopatterns/sp_high_school_2012.csv.zip
+            get "https://networks.skewed.de/net/sp_hypertext/files/contacts.csv.zip" data/raw/sociopatterns/sp_hypertext.csv.zip
+            get "https://networks.skewed.de/net/copenhagen/files/bt.csv.zip" data/raw/sociopatterns/copenhagen_bt.csv.zip
+          fi
+      - name: Earlier results (all stage-1 and stage-2 runs, collected)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p previous && gh api "repos/${{ github.repository }}/actions/artifacts/16914302390/zip" > all.zip
+          unzip -q all.zip -d previous && tar xzf previous/stage1.tar.gz -C previous && rm previous/stage1.tar.gz all.zip
+          find previous -name '*.jsonl' | wc -l
+          python -W ignore - <<'PY2'
+          from experiments.routec import done, settings, tag
+          skip = done(f"methods_{tag('Copenhagen')}", lambda r: (r["split"], r["outbreak"]))
+          n = settings('Copenhagen')["test outbreaks"]
+          print("missing test outbreaks:", [i for i in range(n) if ("test", i) not in skip])
+          PY2
+      - run: |
+          set -o pipefail
+          ${{ matrix.cmd }} 2>&1 | tee run.log
+          if grep -q "Traceback" run.log; then echo "a process crashed"; exit 1; fi
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.name }}
+          retention-days: 90
+          path: |
+            outputs/routec/stage1/*.jsonl
+            run.log
