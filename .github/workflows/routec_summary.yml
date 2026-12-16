@@ -1,5 +1,5 @@
 # Route C stage-1 and stage-2 summaries (docs/ieee_trans_review.md sections 19.10-19.13). Runs when this file changes.
-# Attempt 2: data downloads retry when a server is briefly unreachable.
+# Attempt 3: includes the chunk run (section 19.13); data cached after the first download.
 name: routec-summary
 on:
   workflow_dispatch:
@@ -24,32 +24,39 @@ jobs:
       - run: |
           pip install numpy scipy networkx
           pip install torch --index-url https://download.pytorch.org/whl/cpu
-      - name: Data
+      - uses: actions/cache@v4
+        with:
+          path: data/raw
+          key: routec-data-sptrue-v1
+      - name: Data (waits up to 5 hours for a server that is down; cached once fetched)
         run: |
+          get() { [ -s "$2" ] && return 0; for k in $(seq 1 150); do curl -sSfL "$1" -o "$2" && return 0; echo "retry $k: $1"; sleep 120; done; return 1; }
           mkdir -p data/raw/temporal data/raw/sociopatterns
-          for f in CollegeMsg.txt.gz email-Eu-core-temporal.txt.gz; do curl -sSfL --retry 8 --retry-delay 60 --retry-all-errors "https://snap.stanford.edu/data/$f" -o "data/raw/temporal/$f"; done
-          for n in sp_hospital sp_office sp_primary_school; do curl -sSfL --retry 8 --retry-delay 60 --retry-all-errors "https://networks.skewed.de/net/$n/files/$n.csv.zip" -o "data/raw/sociopatterns/$n.csv.zip"; done
-          curl -sSfL --retry 8 --retry-delay 60 --retry-all-errors "https://networks.skewed.de/net/sp_high_school_new/files/2012.csv.zip" -o data/raw/sociopatterns/sp_high_school_2012.csv.zip
-          curl -sSfL --retry 8 --retry-delay 60 --retry-all-errors "https://networks.skewed.de/net/sp_hypertext/files/contacts.csv.zip" -o data/raw/sociopatterns/sp_hypertext.csv.zip
-          curl -sSfL --retry 8 --retry-delay 60 --retry-all-errors "https://networks.skewed.de/net/copenhagen/files/bt.csv.zip" -o data/raw/sociopatterns/copenhagen_bt.csv.zip
+          for f in CollegeMsg.txt.gz email-Eu-core-temporal.txt.gz; do get "https://snap.stanford.edu/data/$f" "data/raw/temporal/$f"; done
+          for n in sp_hospital sp_office sp_primary_school; do get "https://networks.skewed.de/net/$n/files/$n.csv.zip" "data/raw/sociopatterns/$n.csv.zip"; done
+          get "https://networks.skewed.de/net/sp_high_school_new/files/2012.csv.zip" data/raw/sociopatterns/sp_high_school_2012.csv.zip
+          get "https://networks.skewed.de/net/sp_hypertext/files/contacts.csv.zip" data/raw/sociopatterns/sp_hypertext.csv.zip
+          get "https://networks.skewed.de/net/copenhagen/files/bt.csv.zip" data/raw/sociopatterns/copenhagen_bt.csv.zip
       - name: Results
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p outputs/routec/stage1 dl
           for a in $ARTIFACTS; do gh api "repos/${{ github.repository }}/actions/artifacts/$a/zip" > dl/$a.zip; unzip -o -q dl/$a.zip -d dl/$a; tar xzf dl/$a/stage1.tar.gz -C dl/$a; cp -n dl/$a/stage1/*.jsonl outputs/routec/stage1/; done
+          gh run download 49724096345 -R ${{ github.repository }} -D dl/chunks || true
+          find dl/chunks -name '*.jsonl' -size +0 -exec cp -n {} outputs/routec/stage1/ \;
           ls outputs/routec/stage1 | wc -l
       - name: What is missing
         run: |
           python -W ignore - <<'PY'
           import json, glob, collections
-          from experiments.routec import NETWORKS, NO_CEILING, settings, grid, read_rows, first, tag, n_f3, N_RECHECK
+          from experiments.routec import NETWORKS, NO_CEILING, settings, grid, exact_rows, n_f3
           for name in NETWORKS:
               if name in NO_CEILING:
                   continue
               st = settings(name); rates = len(grid(st)[1])
               for prefix, n, runs in (("exact", st["test outbreaks"], ["A"]), ("exactcs", n_f3(name), ["A"])):
-                  rows = first(read_rows(f"{prefix}_{tag(name)}"), lambda r: (r["outbreak"], r["rate index"], r["run"]))
+                  rows = exact_rows(prefix, name)
                   full = [i for i in range(n) if all((i, r, "A") in rows for r in range(rates))]
                   missing = [i for i in range(n) if i not in full]
                   print(name, prefix, "complete outbreaks", len(full), "of", n, "missing", missing[:40])
