@@ -1,0 +1,77 @@
+# Route C: exact tasks too slow for one job, split into candidate chunks (docs/ieee_trans_review.md section 19.13).
+# Runs when this file changes.
+name: routec-chunks
+on:
+  workflow_dispatch:
+  push:
+    branches: [revision/ojcs-reviews]
+    paths: [.github/workflows/routec_chunks.yml]
+permissions:
+  contents: write
+  actions: read
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: chunk-emaileu-0, need_sp: false, cmd: "{ SHARD=0/32 python -W ignore -m experiments.routec exact-chunks Email-Eu exact 8 & SHARD=1/32 python -W ignore -m experiments.routec exact-chunks Email-Eu exact 8 & SHARD=2/32 python -W ignore -m experiments.routec exact-chunks Email-Eu exact 8 & SHARD=3/32 python -W ignore -m experiments.routec exact-chunks Email-Eu exact 8 & wait; }"}
+          - {name: chunk-emaileu-1, need_sp: false, cmd: "{ SHARD=4/32 python -W ignore -m experiments.routec exact-chunks Email-Eu exact 8 & SHARD=5/32 python -W ignore -m experiments.routec exact-chunks Email-Eu exact 8 & SHARD=6/32 python -W ignore -m experiments.routec exact-chunks Email-Eu exact 8 & SHARD=7/32 python -W ignore -m experiments.routec exact-chunks Email-Eu exact 8 & wait; }"}
+          - {name: chunk-emaileu-2, need_sp: false, cmd: "{ SHARD=8/32 python -W ignore -m experiments.routec exact-chunks Email-Eu exact 8 & SHARD=9/32 python -W ignore -m experiments.routec exact-chunks Email-Eu exact 8 & SHARD=10/32 python -W ignore -m experiments.routec exact-chunks Email-Eu exact 8 & SHARD=11/32 python -W ignore -m experiments.routec exact-chunks Email-Eu exact 8 & wait; }"}
+          - {name: chunk-emaileu-3, need_sp: false, cmd: "{ SHARD=12/32 python -W ignore -m experiments.routec exact-chunks Email-Eu exact 8 & SHARD=13/32 python -W ignore -m experiments.routec exact-chunks Email-Eu exact 8 & SHARD=14/32 python -W ignore -m experiments.routec exact-chunks Email-Eu exact 8 & SHARD=15/32 python -W ignore -m experiments.routec exact-chunks Email-Eu exact 8 & wait; }"}
+          - {name: chunk-emaileu-4, need_sp: false, cmd: "{ SHARD=16/32 python -W ignore -m experiments.routec exact-chunks Email-Eu exact 8 & SHARD=17/32 python -W ignore -m experiments.routec exact-chunks Email-Eu exact 8 & SHARD=18/32 python -W ignore -m experiments.routec exact-chunks Email-Eu exact 8 & SHARD=19/32 python -W ignore -m experiments.routec exact-chunks Email-Eu exact 8 & wait; }"}
+          - {name: chunk-emaileu-5, need_sp: false, cmd: "{ SHARD=20/32 python -W ignore -m experiments.routec exact-chunks Email-Eu exact 8 & SHARD=21/32 python -W ignore -m experiments.routec exact-chunks Email-Eu exact 8 & SHARD=22/32 python -W ignore -m experiments.routec exact-chunks Email-Eu exact 8 & SHARD=23/32 python -W ignore -m experiments.routec exact-chunks Email-Eu exact 8 & wait; }"}
+          - {name: chunk-emaileu-6, need_sp: false, cmd: "{ SHARD=24/32 python -W ignore -m experiments.routec exact-chunks Email-Eu exact 8 & SHARD=25/32 python -W ignore -m experiments.routec exact-chunks Email-Eu exact 8 & SHARD=26/32 python -W ignore -m experiments.routec exact-chunks Email-Eu exact 8 & SHARD=27/32 python -W ignore -m experiments.routec exact-chunks Email-Eu exact 8 & wait; }"}
+          - {name: chunk-emaileu-7, need_sp: false, cmd: "{ SHARD=28/32 python -W ignore -m experiments.routec exact-chunks Email-Eu exact 8 & SHARD=29/32 python -W ignore -m experiments.routec exact-chunks Email-Eu exact 8 & SHARD=30/32 python -W ignore -m experiments.routec exact-chunks Email-Eu exact 8 & SHARD=31/32 python -W ignore -m experiments.routec exact-chunks Email-Eu exact 8 & wait; }"}
+          - {name: chunk-highschool-cs, need_sp: true, cmd: "{ SHARD=0/4 python -W ignore -m experiments.routec exact-chunks 'High school' exactcs 4 & SHARD=1/4 python -W ignore -m experiments.routec exact-chunks 'High school' exactcs 4 & SHARD=2/4 python -W ignore -m experiments.routec exact-chunks 'High school' exactcs 4 & SHARD=3/4 python -W ignore -m experiments.routec exact-chunks 'High school' exactcs 4 & wait; }"}
+    env:
+      OMP_NUM_THREADS: "1"
+      OPENBLAS_NUM_THREADS: "1"
+      MKL_NUM_THREADS: "1"
+      PREVIOUS: previous
+      PART: "-r6"
+      NEED_SP: ${{ matrix.need_sp }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: |
+          pip install numpy scipy networkx
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - name: Data (waits up to 5 hours for a server that is down; cached once fetched)
+        uses: actions/cache@v4
+        with:
+          path: data/raw
+          key: routec-data-sp${{ matrix.need_sp }}-v1
+      - run: |
+          get() { [ -s "$2" ] && return 0; for k in $(seq 1 150); do curl -sSfL "$1" -o "$2" && return 0; echo "retry $k: $1"; sleep 120; done; return 1; }
+          mkdir -p data/raw/temporal data/raw/sociopatterns
+          for f in CollegeMsg.txt.gz email-Eu-core-temporal.txt.gz; do get "https://snap.stanford.edu/data/$f" "data/raw/temporal/$f"; done
+          if [ "$NEED_SP" = "true" ]; then
+            for n in sp_hospital sp_office sp_primary_school; do get "https://networks.skewed.de/net/$n/files/$n.csv.zip" "data/raw/sociopatterns/$n.csv.zip"; done
+            get "https://networks.skewed.de/net/sp_high_school_new/files/2012.csv.zip" data/raw/sociopatterns/sp_high_school_2012.csv.zip
+            get "https://networks.skewed.de/net/sp_hypertext/files/contacts.csv.zip" data/raw/sociopatterns/sp_hypertext.csv.zip
+            get "https://networks.skewed.de/net/copenhagen/files/bt.csv.zip" data/raw/sociopatterns/copenhagen_bt.csv.zip
+          fi
+      - name: Earlier results (all stage-1 and stage-2 runs, collected)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p previous && gh api "repos/${{ github.repository }}/actions/artifacts/16914302390/zip" > all.zip
+          unzip -q all.zip -d previous && tar xzf previous/stage1.tar.gz -C previous && rm previous/stage1.tar.gz all.zip
+          find previous -name '*.jsonl' | wc -l
+      - run: |
+          set -o pipefail
+          ${{ matrix.cmd }} 2>&1 | tee run.log
+          if grep -q "Traceback" run.log; then echo "a process crashed"; exit 1; fi
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.name }}
+          retention-days: 90
+          path: |
+            outputs/routec/stage1/*.jsonl
+            run.log
