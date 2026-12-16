@@ -1102,3 +1102,7 @@ Some Email-Eu stage-1 tasks have hit the 6-hour job limit three times. Each task
 - **Order.** The split runs come before any summary result is used. The summary reports how many outbreaks per network have a complete exact posterior.
 - **Bias rule.** If some outbreaks still cannot finish, they are reported as missing, with their outbreak size compared with the completed ones. The paper then states that leaving them out makes the reference look easier on that network.
 
+
+### 19.14 Copenhagen fill-in (16 Dec 2026)
+
+The first summary had 192 of 200 Copenhagen test outbreaks for every non-learned method. Outbreaks 88, 93, 94, 97 and 160-163 never ran in any methods job, and no crash was logged. With those filled in, BP showed its own gap: outbreaks 59, 61, 62, 69 and 170-173. Neither gap depended on any result. Both were filled by `.github/workflows/routec_fill.yml` (runs 49762719553 and 49778773004), which reran only the outbreaks missing from the collected results, with unchanged code and settings. One job (outbreak 173) lost its runner and was rerun. Copenhagen now has 200 of 200 for every method. Copenhagen MRR moved by at most 0.009, and F1-F5 are unchanged.
